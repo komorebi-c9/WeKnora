@@ -638,7 +638,7 @@
                     </div>
                   </div>
 
-                  <div v-if="isGraphSectionAvailable" v-show="activeSection === 'graph'" class="section">
+                  <div v-if="isGraphSectionAvailable && activeSection === 'graph'" class="section">
                     <GraphSettings
                       :graph-extract="uiState.nodeExtractConfig"
                       :model-id="llmModelId"
@@ -676,6 +676,7 @@ import { useEditorResourcesStore } from '@/stores/editorResources'
 import { useUIStore } from '@/stores/ui'
 import { formatFileSize, getFileIcon } from '@/utils/files'
 import { getUploadFileKey } from '../utils/uploadSources'
+import { HIDDEN_KB_CONFIG_SECTION_KEYS } from '@/config/uiVisibility'
 import { listKnowledgeTags, mergeImageActions, fetchImageAttrSchema, FALLBACK_IMAGE_ATTR_SCHEMA, type ImageActionsConfig, type ImageAttrSchema } from '@/api/knowledge-base'
 import { imageAttrDisplay, imageAttrConditionDisplay } from '@/utils/imageAttrDisplay'
 import KbUploadSourceDropdown from './KbUploadSourceDropdown.vue'
@@ -1029,7 +1030,11 @@ const isGraphDatabaseEnabled = computed(() => {
 })
 
 const isGraphSectionAvailable = computed(() => {
-  return isGraphDatabaseEnabled.value && uiState.value.graphEnabled
+  return (
+    !HIDDEN_KB_CONFIG_SECTION_KEYS.has('graph') &&
+    isGraphDatabaseEnabled.value &&
+    uiState.value.graphEnabled
+  )
 })
 
 const showMultimodalModelError = computed(() => {

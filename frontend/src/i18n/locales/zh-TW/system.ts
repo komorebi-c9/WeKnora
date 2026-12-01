@@ -68,7 +68,7 @@ export default {
     goVersionLabel: 'Go 版本',
     goVersionDescription: '後端使用的 Go 語言版本',
     docreaderVersionLabel: 'Docreader 版本',
-    docreaderVersionDescription: '目前文件解析服務（weknora-docreader）的建構版本號',
+    docreaderVersionDescription: '目前文件解析服務的建構版本號',
     startedAtLabel: '服務啟動時間',
     startedAtDescription: '當前後端行程最近一次啟動的時刻',
     uptimeLabel: '運行時長',
@@ -322,7 +322,7 @@ export default {
           enrichment_concurrency: '摘要、圖片、圖譜與問題生成的每實例保底併發，可額外借用共享彈性池；修改後需重啟。',
           maintenance_concurrency: '資料源同步、批處理和清理任務的每實例併發，與使用者面流水線硬隔離；修改後需重啟。',
           shared_concurrency: '核心解析與內容富化共同使用的每實例彈性併發，由有積壓的一側自動借用；修改後需重啟。',
-          wiki_concurrency: '每個服務實例的 Wiki 專用 Worker 併發數，與上遊任務池相互隔離。最小值為 1；修改後需重啟服務行程方可生效。'
+          wiki_concurrency: '每個服務實例的 Wiki 專用 併發數，與上遊任務池相互隔離。最小值為 1；修改後需重啟服務行程方可生效。'
         },
         tenant: {
           max_owned_per_user: '每個非超管使用者透過自助建立可擁有的最大空間數。每次建立空間時實時讀取，修改後立即生效。0 表示使用內建預設值 10；負數表示完全關閉限制（不建議在公開部署使用）。',
@@ -354,7 +354,7 @@ export default {
           enrichment_concurrency: '內容富化保底併發數',
           maintenance_concurrency: '維護與同步併發數',
           shared_concurrency: '共享彈性併發數',
-          wiki_concurrency: 'Wiki Worker 併發數'
+          wiki_concurrency: 'Wiki 併發數'
         },
         tenant: {
           max_owned_per_user: '每使用者最大空間數',

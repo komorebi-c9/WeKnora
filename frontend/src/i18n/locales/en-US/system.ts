@@ -68,7 +68,7 @@ export default {
     goVersionLabel: 'Go Version',
     goVersionDescription: 'Go language version used by the backend',
     docreaderVersionLabel: 'Docreader Version',
-    docreaderVersionDescription: 'Build version of the current document parsing service (weknora-docreader)',
+    docreaderVersionDescription: 'Build version of the current document parsing service',
     startedAtLabel: 'Service started at',
     startedAtDescription: 'When the current backend process last started',
     uptimeLabel: 'Uptime',
@@ -372,7 +372,7 @@ export default {
           enrichment_concurrency: 'Guaranteed enrichment concurrency',
           maintenance_concurrency: 'Maintenance concurrency',
           shared_concurrency: 'Shared elastic concurrency',
-          wiki_concurrency: 'Wiki worker concurrency'
+          wiki_concurrency: 'Wiki concurrency'
         },
         model: {
           max_concurrency: 'Default per-model concurrency limit'
@@ -404,7 +404,7 @@ export default {
           enrichment_concurrency: 'Guaranteed per-process concurrency for summaries, images, graph, and question generation. Enrichment may also borrow the shared elastic pool. Minimum 1; requires a service restart.',
           maintenance_concurrency: 'Per-process concurrency for source sync, batch work, and cleanup, hard-isolated from the user-facing pipeline. Minimum 1; requires a service restart.',
           shared_concurrency: 'Per-process elastic concurrency shared by core parsing and enrichment; whichever side has backlog borrows it automatically. Minimum 1; requires a service restart.',
-          wiki_concurrency: 'Per-process concurrency for the dedicated Wiki worker pool, isolated from upstream tasks. Minimum 1; requires a service restart.'
+          wiki_concurrency: 'Per-process concurrency for the dedicated Wiki pool, isolated from upstream tasks. Minimum 1; requires a service restart.'
         },
         model: {
           max_concurrency: 'Default cap on concurrent background (ingestion/enrichment) calls to a single model, keyed by model ID and shared across replicas. Read on every call and applied immediately with no restart. 0 or a negative value disables the default cap (each model still honours its own limit configured in model management). Affects background tasks only, not interactive chat.'

@@ -68,7 +68,7 @@ export default {
     goVersionLabel: 'Версия Go',
     goVersionDescription: 'Версия языка Go, используемая backend',
     docreaderVersionLabel: 'Версия Docreader',
-    docreaderVersionDescription: 'Версия сборки текущего сервиса обработки документов (weknora-docreader)',
+    docreaderVersionDescription: 'Версия сборки текущего сервиса обработки документов',
     startedAtLabel: 'Время запуска сервиса',
     startedAtDescription: 'Момент последнего запуска текущего процесса backend',
     uptimeLabel: 'Время работы',
@@ -354,7 +354,7 @@ export default {
           enrichment_concurrency: 'Гарантированный параллелизм обогащения',
           maintenance_concurrency: 'Параллелизм обслуживания',
           shared_concurrency: 'Общий эластичный параллелизм',
-          wiki_concurrency: 'Параллелизм воркеров Wiki'
+          wiki_concurrency: 'Параллелизм Wiki'
         },
         tenant: {
           max_owned_per_user: 'Максимум пространств на пользователя',

@@ -9,7 +9,7 @@
       </div>
       <div v-if="!uiStore.sidebarCollapsed" class="user-info">
           <!-- 多空间 / superuser：首行空间名，次行 username · 角色。单空间：昵称 + 邮箱。 -->
-          <template v-if="showTenantIdentityLine">
+          <template v-if="showAvatarHeader && showTenantIdentityLine">
             <div class="user-tenant-name" :title="activeTenantName">{{ activeTenantName }}</div>
             <div class="user-tenant-meta">
               <span v-if="userName && userName !== activeTenantName" class="user-tenant-meta-name">{{ userName }}</span>
@@ -19,7 +19,7 @@
               <span v-if="currentRoleLabel" class="user-tenant-meta-role">{{ currentRoleLabel }}</span>
             </div>
           </template>
-          <template v-else>
+          <template v-else-if="showAvatarHeader">
             <div class="user-name">{{ userName }}</div>
             <div class="user-email">{{ userEmail }}</div>
           </template>
@@ -49,8 +49,8 @@
     <!-- 下拉菜单 -->
     <Transition name="dropdown">
       <div v-if="menuVisible" class="user-dropdown" @click.stop>
-        <!-- 弹出菜单：账号（头像+昵称）／当前空间（名称+权限）；底部侧栏样式不改。 -->
-        <div v-if="userName" class="dropdown-user-header is-clickable" role="button" tabindex="0"
+        <!-- 弹出菜单：账号与空间上下文块同样受 HIDDEN_USER_MENU_ITEMS 控制。 -->
+        <div v-if="userName && showAvatarHeader" class="dropdown-user-header is-clickable" role="button" tabindex="0"
           @click="handleQuickNav('userprofile')" @keydown.enter.prevent="handleQuickNav('userprofile')"
           @keydown.space.prevent="handleQuickNav('userprofile')">
           <div class="dropdown-user-avatar">
@@ -71,7 +71,7 @@
           </div>
         </div>
 
-        <div v-if="userName && !authStore.isLiteMode" ref="tenantMenuItemRef" class="dropdown-tenant-panel" :class="{
+        <div v-if="userName && showTenantContext" ref="tenantMenuItemRef" class="dropdown-tenant-panel" :class="{
           'is-open': tenantSubmenuOpen,
           'is-clickable': showTenantSwitcher,
         }" @mouseenter="showTenantSwitcher && showTenantSubmenu()"
@@ -90,7 +90,7 @@
           <t-icon v-if="showTenantSwitcher" name="swap" class="dropdown-tenant-panel-trail"
             :title="$t('tenant.switcher.menuLabel')" />
         </div>
-        <div class="menu-divider"></div>
+        <div v-if="showContextDivider" class="menu-divider"></div>
         <!-- 账号与空间是头像菜单的核心上下文；基础设施类配置统一收进「全部设置」。 -->
         <div v-if="showUserMenuItem('personal')" class="menu-item" @click="handleQuickNav('general')">
           <t-icon name="user" class="menu-icon" />
@@ -113,7 +113,7 @@
           <t-icon name="control-platform" class="menu-icon" />
           <span>{{ $t('settings.modelManagement') }}</span>
         </div>
-        <div class="menu-divider"></div>
+        <div v-if="showQuickNavDivider" class="menu-divider"></div>
         <div v-if="showUserMenuItem('settings')" class="menu-item" @click="handleSettings">
           <t-icon name="setting" class="menu-icon" />
           <span>{{ $t('general.allSettings') }}</span>
@@ -154,7 +154,7 @@
          as the IM submenu. Data comes from authStore.memberships, kept fresh via
          GET /auth/me when the submenu opens (throttled) and after invite/create. -->
     <Teleport to="body">
-      <div v-if="tenantSubmenuOpen" class="tenant-submenu-floating" :style="tenantSubmenuStyle"
+      <div v-if="tenantSubmenuOpen && showTenantContext" class="tenant-submenu-floating" :style="tenantSubmenuStyle"
         @mouseenter="showTenantSubmenu" @mouseleave="scheduleHideTenantSubmenu">
         <div class="tenant-submenu-header">
           {{ $t('tenant.switcher.menuLabel') }}
@@ -268,8 +268,10 @@ const canManageModels = computed(() =>
   authStore.isSystemAdmin ||
   authStore.hasRole(SETTINGS_MANAGEMENT_SHORTCUT_MIN_ROLE.models),
 )
-// 暂时隐藏的用户菜单项。想不显示哪个就把 key 加进来，删掉即恢复。
-// key → 下拉菜单项（从上到下）：
+// 暂时隐藏的用户菜单内容。想不显示哪个就把 key 加进来，删掉即恢复。
+// key → 头像区域 / 下拉菜单项（从上到下）：
+//   identity    侧栏身份行（空间名 / 用户 · 角色）、下拉头像卡片
+//   tenant      下拉空间信息面板及空间切换浮层
 //   personal    个人设置
 //   workspace   空间设置
 //   members     成员管理
@@ -280,6 +282,7 @@ const canManageModels = computed(() =>
 //   github      GitHub
 //   logout      退出登录
 const HIDDEN_USER_MENU_ITEMS = new Set<string>([
+  'tenant',
   'personal',
   'workspace',
   'members',
@@ -290,6 +293,18 @@ const HIDDEN_USER_MENU_ITEMS = new Set<string>([
   'systemAdmin',
 ])
 const showUserMenuItem = (key: string) => !HIDDEN_USER_MENU_ITEMS.has(key)
+const showAvatarHeader = computed(() => showUserMenuItem('identity'))
+const showTenantContext = computed(
+  () => showUserMenuItem('tenant') && !authStore.isLiteMode,
+)
+const showContextDivider = computed(() => showAvatarHeader.value || showTenantContext.value)
+const showQuickNavDivider = computed(
+  () =>
+    showUserMenuItem('personal') ||
+    (showTenantContext.value && showUserMenuItem('workspace')) ||
+    (canManageMembers.value && showUserMenuItem('members')) ||
+    (canManageModels.value && showUserMenuItem('models')),
+)
 
 const menuRef = ref<HTMLElement>()
 const tenantMenuItemRef = ref<HTMLElement>()

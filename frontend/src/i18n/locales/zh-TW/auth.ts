@@ -226,7 +226,7 @@ export default {
   },
   userProfile: {
     title: '使用者資訊',
-    description: '查看您的帳戶基礎資訊（使用者 ID、使用者名、電子信箱、註冊時間），並可修改登入密碼',
+    description: '查看您的帳戶基礎資訊（使用者 ID、使用者名、電子信箱、註冊時間）',
     changePassword: {
       label: '修改密碼',
       description: '使用當前密碼驗證後設定新密碼。修改成功後所有裝置上的登入狀態將失效，需要重新登入。',

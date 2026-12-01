@@ -68,7 +68,7 @@ export default {
     goVersionLabel: 'Go 版本',
     goVersionDescription: '后端使用的 Go 语言版本',
     docreaderVersionLabel: 'Docreader 版本',
-    docreaderVersionDescription: '当前文档解析服务（weknora-docreader）的构建版本号',
+    docreaderVersionDescription: '当前文档解析服务的构建版本号',
     startedAtLabel: '服务启动时间',
     startedAtDescription: '当前后端进程最近一次启动的时刻',
     uptimeLabel: '运行时长',
@@ -322,7 +322,7 @@ export default {
           enrichment_concurrency: '摘要、图片、图谱与问题生成的每实例保底并发，可额外借用共享弹性池；修改后需重启。',
           maintenance_concurrency: '数据源同步、批处理和清理任务的每实例并发，与用户面流水线硬隔离；修改后需重启。',
           shared_concurrency: '核心解析与内容富化共同使用的每实例弹性并发，由有积压的一侧自动借用；修改后需重启。',
-          wiki_concurrency: '每个服务实例的 Wiki 专用 Worker 并发数，与上游任务池相互隔离。最小值为 1；修改后需重启服务进程方可生效。'
+          wiki_concurrency: '每个服务实例的 Wiki 专用 并发数，与上游任务池相互隔离。最小值为 1；修改后需重启服务进程方可生效。'
         },
         tenant: {
           max_owned_per_user: '每个非超管用户通过自助创建可拥有的最大空间数。每次创建空间时实时读取，修改后立即生效。0 表示使用内置默认值 10；负数表示完全关闭限制（不建议在公开部署使用）。',
@@ -354,7 +354,7 @@ export default {
           enrichment_concurrency: '内容富化保底并发数',
           maintenance_concurrency: '维护与同步并发数',
           shared_concurrency: '共享弹性并发数',
-          wiki_concurrency: 'Wiki Worker 并发数'
+          wiki_concurrency: 'Wiki 并发数'
         },
         tenant: {
           max_owned_per_user: '每用户最大空间数',

@@ -68,7 +68,7 @@ export default {
     goVersionLabel: 'Go 버전',
     goVersionDescription: '백엔드에서 사용하는 Go 언어 버전',
     docreaderVersionLabel: 'Docreader 버전',
-    docreaderVersionDescription: '현재 문서 분석 서비스(weknora-docreader)의 빌드 버전',
+    docreaderVersionDescription: '현재 문서 분석 서비스의 빌드 버전',
     startedAtLabel: '서비스 시작 시각',
     startedAtDescription: '현재 백엔드 프로세스가 마지막으로 시작된 시각',
     uptimeLabel: '가동 시간',
@@ -322,7 +322,7 @@ export default {
           enrichment_concurrency: '요약, 이미지, 그래프 및 질문 생성의 프로세스별 보장 동시성입니다. 공유 탄력 풀도 사용할 수 있습니다. 최소 1, 서비스 재시작이 필요합니다.',
           maintenance_concurrency: '동기화, 일괄 작업 및 정리의 프로세스별 동시성으로 사용자 파이프라인과 격리됩니다. 최소 1, 서비스 재시작이 필요합니다.',
           shared_concurrency: '핵심 파싱과 콘텐츠 보강이 적체에 따라 공유하는 프로세스별 탄력 동시성입니다. 최소 1, 서비스 재시작이 필요합니다.',
-          wiki_concurrency: '상위 작업과 분리된 전용 Wiki 워커 풀의 프로세스별 동시성입니다. 최소값은 1이며 적용하려면 서비스를 재시작해야 합니다.'
+          wiki_concurrency: '상위 작업과 분리된 전용 Wiki 풀의 프로세스별 동시성입니다. 최소값은 1이며 적용하려면 서비스를 재시작해야 합니다.'
         },
         tenant: {
           max_owned_per_user: '슈퍼유저가 아닌 사용자가 셀프 서비스로 소유할 수 있는 최대 워크스페이스 수입니다. 워크스페이스 생성 시마다 읽으며 저장 즉시 적용됩니다. 0은 내장 기본값 10을 사용하고, 음수는 제한을 완전히 해제합니다(공개 배포에는 권장하지 않음).',
@@ -354,7 +354,7 @@ export default {
           enrichment_concurrency: '콘텐츠 보강 보장 동시성',
           maintenance_concurrency: '유지 관리 동시성',
           shared_concurrency: '공유 탄력 동시성',
-          wiki_concurrency: 'Wiki 워커 동시성'
+          wiki_concurrency: 'Wiki 동시성'
         },
         tenant: {
           max_owned_per_user: '사용자당 최대 워크스페이스 수',

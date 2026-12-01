@@ -68,7 +68,7 @@ export default {
     goVersionLabel: 'Goバージョン',
     goVersionDescription: 'バックエンドが使用しているGo言語のバージョン',
     docreaderVersionLabel: 'Docreaderバージョン',
-    docreaderVersionDescription: '現在の文書解析サービス（weknora-docreader）のビルドバージョン',
+    docreaderVersionDescription: '現在の文書解析サービスのビルドバージョン',
     startedAtLabel: 'サービス起動日時',
     startedAtDescription: '現在のバックエンドプロセスが最後に起動した日時',
     uptimeLabel: '稼働時間',
@@ -372,7 +372,7 @@ export default {
           enrichment_concurrency: 'エンリッチメントの保証並列実行数',
           maintenance_concurrency: 'メンテナンスの並列実行数',
           shared_concurrency: '共有弾性プールの並列実行数',
-          wiki_concurrency: 'Wikiワーカの並列実行数'
+          wiki_concurrency: 'Wikiの並列実行数'
         },
         model: {
           max_concurrency: 'モデルごとのデフォルトの並列実行上限'
@@ -404,7 +404,7 @@ export default {
           enrichment_concurrency: '要約、画像、グラフ、質問の生成のプロセスごとの保証並列実行数です。エンリッチメントは共有弾性プールも借用できます。最小値は1で、サービスの再起動が必要です。',
           maintenance_concurrency: 'データソース同期、一括処理、クリーンアップのプロセスごとの並列実行数で、ユーザ向けのパイプラインから完全に分離されています。最小値は1で、サービスの再起動が必要です。',
           shared_concurrency: 'コア解析とエンリッチメントが共有する、プロセスごとの弾性的な並列実行数です。バックログのある側が自動的に借用します。最小値は1で、サービスの再起動が必要です。',
-          wiki_concurrency: 'Wiki専用ワーカプールのプロセスごとの並列実行数で、上流のタスクから分離されています。最小値は1で、サービスの再起動が必要です。'
+          wiki_concurrency: 'Wiki専用プールのプロセスごとの並列実行数で、上流のタスクから分離されています。最小値は1で、サービスの再起動が必要です。'
         },
         model: {
           max_concurrency: '単一モデルへのバックグラウンド（取り込み・エンリッチメント）呼び出しのデフォルトの並列実行上限です。モデルIDごとに管理され、すべてのレプリカで共有されます。呼び出しのたびに参照され、再起動なしですぐに適用されます。0または負の値の場合はデフォルトの上限が無効になります（各モデルはモデル管理で設定した独自の上限に従います）。対象はバックグラウンドタスクのみで、対話型のチャットには影響しません。'

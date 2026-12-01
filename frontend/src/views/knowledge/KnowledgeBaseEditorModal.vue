@@ -538,7 +538,7 @@
       </div>
 
       <!-- 知识图谱 -->
-      <div v-if="!isFAQ && currentSection === 'graph'" class="section">
+      <div v-if="!isFAQ && currentSection === 'graph' && !isKbSectionHidden('graph')" class="section">
         <GraphSettings
           v-if="formData"
           :graph-extract="formData.nodeExtractConfig"
@@ -619,6 +619,7 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import KbCreateContextualGuide from '@/components/KbCreateContextualGuide.vue'
 import { KB_EDITOR_FOCUS_SECTION_EVENT, markContextualGuideDone } from '@/config/contextualGuides'
+import { HIDDEN_KB_CONFIG_SECTION_KEYS } from '@/config/uiVisibility'
 import { MessagePlugin, DialogPlugin } from 'tdesign-vue-next'
 import { useModalShell } from '@/composables/useModalShell'
 import SettingsModalShell from '@/components/SettingsModalShell.vue'
@@ -684,6 +685,8 @@ const authStore = useAuthStore()
 const chatResources = useChatResourcesStore()
 const editorResources = useEditorResourcesStore()
 const { t, te } = useI18n()
+const hiddenKbSections = new Set<string>(HIDDEN_KB_CONFIG_SECTION_KEYS)
+const isKbSectionHidden = (key: string) => hiddenKbSections.has(key)
 
 // The attribute panel and the OCR conditions are both rendered from the
 // registry, in the operator's language: the registry supplies the wording and
@@ -733,7 +736,7 @@ const currentSection = ref<string>('basic')
 
 const onKbEditorFocusSection = (event: Event) => {
   const section = (event as CustomEvent<{ section?: string }>).detail?.section
-  if (section) {
+  if (section && !isKbSectionHidden(section)) {
     currentSection.value = section
   }
 }
@@ -844,7 +847,9 @@ const navItems = computed(() => {
       { key: 'asr', icon: 'sound', label: t('knowledgeEditor.sidebar.asr') },
       { key: 'storage', icon: 'cloud', label: t('knowledgeEditor.sidebar.storage') },
       { key: 'chunking', icon: 'file-copy', label: t('knowledgeEditor.sidebar.chunking') },
-      { key: 'graph', icon: 'chart-bubble', label: t('knowledgeEditor.sidebar.graph') },
+      ...(isKbSectionHidden('graph')
+        ? []
+        : [{ key: 'graph', icon: 'chart-bubble', label: t('knowledgeEditor.sidebar.graph') }]),
       { key: 'advanced', icon: 'setting', label: t('knowledgeEditor.sidebar.advanced') }
     )
     if (editorMode.value === 'edit' && activeKbId.value) {
@@ -1967,7 +1972,7 @@ watch(() => props.visible, async (newVal) => {
     const targetKbId = props.kbId
     
     // 检查是否有初始 section，如果有则跳转
-    if (uiStore.kbEditorInitialSection) {
+    if (uiStore.kbEditorInitialSection && !isKbSectionHidden(uiStore.kbEditorInitialSection)) {
       currentSection.value = uiStore.kbEditorInitialSection
     }
     

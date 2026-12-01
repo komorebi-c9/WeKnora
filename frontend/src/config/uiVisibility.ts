@@ -20,6 +20,10 @@
  *   ⑤ 解析引擎设置的引擎卡片
  *      → 本文件的 HIDDEN_PARSER_ENGINE_NAMES
  *
+ *   ⑥ 知识库配置分区（知识库设置 / 新建知识库 / 上传确认）
+ *      → 本文件的 HIDDEN_KB_CONFIG_SECTION_KEYS
+ *      → 支持 graph（知识图谱配置）
+ *
  * 往对应集合里加 key 即隐藏，删掉即恢复。
  */
 
@@ -92,6 +96,18 @@ export const HIDDEN_ORG_SETTINGS_SECTIONS = new Set<HiddenOrgSettingsSectionKey>
  *   weknoracloud → Lolr Ai Cloud（云端文档解析，需 APPID/APPSECRET）
  */
 export const HIDDEN_PARSER_ENGINE_NAMES = new Set<string>(['weknoracloud'])
+
+/**
+ * 知识库配置分区里可隐藏的项（同时作用于知识库编辑器与上传确认弹窗）：
+ *
+ *   graph → 知识图谱配置
+ */
+export const KB_CONFIG_SECTION_KEYS = ['graph'] as const
+
+export type KBConfigSectionKey = (typeof KB_CONFIG_SECTION_KEYS)[number]
+
+/** 当前隐藏：知识图谱配置。删掉 'graph' 即可恢复。 */
+export const HIDDEN_KB_CONFIG_SECTION_KEYS = new Set<KBConfigSectionKey>(['graph'])
 
 /**
  * 空间「成员管理」页（../views/settings/TenantMembers.vue）可隐藏的操作按钮。
