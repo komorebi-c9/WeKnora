@@ -12,7 +12,7 @@
  * 只有"用户能看到的文字"应该引用这里；localStorage 键、CSS 类名、
  * 组件名、API 字段等内部标识保持原样，换品牌不应影响它们。
  */
-const DEFAULT_BRAND_NAME = 'Lolr Ai'
+const DEFAULT_BRAND_NAME = 'LoLR Knowledge'
 
 function normalize(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined

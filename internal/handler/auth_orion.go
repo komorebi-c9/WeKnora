@@ -33,6 +33,9 @@ const (
 	// orionAPIKeyQuery is the short query carrier a hand-built jump link uses
 	// for an SK ("?sk=sk-...").
 	orionAPIKeyQuery = "sk"
+	// orionAPIKeyQueryKebab is the spelling Orion jump links actually send
+	// ("?ns-sk=sk-..."); without it a stale NS-SK cookie wins instead.
+	orionAPIKeyQueryKebab = "ns-sk"
 )
 
 // OrionExchange godoc
@@ -145,6 +148,9 @@ func orionCredentialFromRequest(c *gin.Context) string {
 	if value := strings.TrimSpace(c.Query(orionAPIKeyHeaderSK)); value != "" {
 		return value
 	}
+	if value := strings.TrimSpace(c.Query(orionAPIKeyQueryKebab)); value != "" {
+		return value
+	}
 	if value := strings.TrimSpace(c.Query("ns_sk")); value != "" {
 		return value
 	}
@@ -203,13 +209,14 @@ func orionCredentialFromBody(c *gin.Context) string {
 	switch {
 	case strings.Contains(contentType, "application/json"):
 		var payload struct {
-			Token    string `json:"token"`
-			NSToken  string `json:"ns_token"`
-			APIKey   string `json:"api_key"`
-			NSAPIKey string `json:"ns_apikey"`
-			NSSK     string `json:"ns_sk"`
-			SKHeader string `json:"NS-SK"`
-			SK       string `json:"sk"`
+			Token     string `json:"token"`
+			NSToken   string `json:"ns_token"`
+			APIKey    string `json:"api_key"`
+			NSAPIKey  string `json:"ns_apikey"`
+			NSSK      string `json:"ns_sk"`
+			SKHeader  string `json:"NS-SK"`
+			NSSKKebab string `json:"ns-sk"`
+			SK        string `json:"sk"`
 		}
 		if err := c.ShouldBindJSON(&payload); err != nil {
 			return ""
@@ -220,6 +227,7 @@ func orionCredentialFromBody(c *gin.Context) string {
 			payload.APIKey,
 			payload.NSAPIKey,
 			payload.SKHeader,
+			payload.NSSKKebab,
 			payload.NSSK,
 			payload.SK,
 		} {
@@ -236,6 +244,7 @@ func orionCredentialFromBody(c *gin.Context) string {
 			orionAPIKeyHeader,
 			"ns_apikey",
 			orionAPIKeyHeaderSK,
+			orionAPIKeyQueryKebab,
 			"ns_sk",
 			orionAPIKeyQuery,
 		} {

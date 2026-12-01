@@ -37,7 +37,7 @@ export type HiddenSidebarItemKey = (typeof HIDDEN_SIDEBAR_ITEM_KEYS)[number]
 /**
  * 左侧栏要隐藏的入口：
  *   'search'               → 左上角搜索按钮、侧栏折叠后的搜索图标项，以及 ⌘K / Ctrl+K、"/" 快捷键
- *   'assistant'            → 左上角的 Lolr AI 助手入口
+ *   'assistant'            → 左上角的 LoLR Knowledge 助手入口
  *   'sessions-empty-state' → 会话列表为空时的「暂无对话」占位文案
  *
  * 深链 `?cmdk=` 不受影响（只藏入口，不封锁入口链接）。
@@ -93,7 +93,7 @@ export const HIDDEN_ORG_SETTINGS_SECTIONS = new Set<HiddenOrgSettingsSectionKey>
  * 引擎名取自后端引擎注册表（internal/infrastructure/docparser/engines.go）。
  * 加进来即不渲染该卡片，删掉即恢复；后端接口与知识库解析规则不受影响。
  *
- *   weknoracloud → Lolr Ai Cloud（云端文档解析，需 APPID/APPSECRET）
+ *   weknoracloud → LoLR Knowledge Cloud（云端文档解析，需 APPID/APPSECRET）
  */
 export const HIDDEN_PARSER_ENGINE_NAMES = new Set<string>(['weknoracloud'])
 

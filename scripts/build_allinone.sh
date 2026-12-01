@@ -11,7 +11,7 @@
 #   TAG         标签（默认取 VERSION 文件；禁止 latest）
 #   PLATFORMS   目标平台，逗号分隔（默认本机架构）
 #   PUSH=1      推送到镜像仓库（多平台时必须）
-#   VITE_BASE_PATH  前端构建 base（必须与 Orion expose.route 一致，默认 /lolr-kb/）
+#   VITE_BASE_PATH  前端构建 base（必须与 Orion expose.route 一致，默认 /lolr-knowledge/）
 #   WITH_ANYDOC 1/0（默认 1）
 set -euo pipefail
 
@@ -24,7 +24,7 @@ BUILD_TIME="${BUILD_TIME:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
 
 IMAGE="${IMAGE:-swr.cn-north-4.myhuaweicloud.com/xbh/orion/lolr-kb-allinone}"
 TAG="${TAG:-${VERSION}}"
-VITE_BASE_PATH="${VITE_BASE_PATH:-/lolr-kb/}"
+VITE_BASE_PATH="${VITE_BASE_PATH:-/lolr-knowledge/}"
 WITH_ANYDOC="${WITH_ANYDOC:-1}"
 PLATFORMS="${PLATFORMS:-}"
 

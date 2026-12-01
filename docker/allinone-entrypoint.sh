@@ -23,7 +23,7 @@ esac
 
 # 前端构建期 base 与这里必须一致（Dockerfile 的 VITE_BASE_PATH）。
 # 该前缀仅用于"直连容器"与本地验证；经 Orion 网关访问时前缀已被网关剥掉。
-BASE_PATH="${WEKNORA_BASE_PATH:-/lolr-kb}"
+BASE_PATH="${WEKNORA_BASE_PATH:-/lolr-knowledge}"
 BASE_PATH="${BASE_PATH%/}"
 if [ "$BASE_PATH" = "/" ]; then
     BASE_PATH=""
@@ -46,7 +46,7 @@ if [ "$SKILL_MB" -gt 512 ] 2>/dev/null; then
     SKILL_MB=512
 fi
 
-BRAND_NAME_VALUE=$(printf '%s' "${BRAND_NAME:-Lolr Ai}" | tr -d '"\\\r\n' | cut -c1-64)
+BRAND_NAME_VALUE=$(printf '%s' "${BRAND_NAME:-LoLR Knowledge}" | tr -d '"\\\r\n' | cut -c1-64)
 
 mkdir -p /usr/share/nginx/html
 cat > /usr/share/nginx/html/config.js <<EOF

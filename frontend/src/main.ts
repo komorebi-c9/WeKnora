@@ -21,6 +21,11 @@ import { initFont } from "@/composables/useFont";
 import { installTDesignIconOfflineGuard } from "@/utils/tdesign-icon-offline";
 import { installAutofillGuard } from "@/utils/disable-autofill";
 import { useAuthStore } from "@/stores/auth";
+import {
+  clearOrionCredentialCookies,
+  consumeOrionUrlCredential,
+  hasConsumedOrionCredential,
+} from "@/utils/orionAssertion";
 
 // 必须在 Vue 组件挂载之前执行，避免 tdesign-icons 运行时请求 tdesign.gtimg.com
 installTDesignIconOfflineGuard();
@@ -62,6 +67,12 @@ function consumeTokenFromUrl() {
 async function bootstrap() {
   // 必须早于下面读取 localStorage 会话的 refreshFromAuthMe
   consumeTokenFromUrl();
+  // Orion 跳转凭据（NS-TOKEN / ns-sk 等）落到内存并抹掉地址栏；
+  // 新凭据跳转时先过期旧 NS-SK/NS-APIKEY Cookie。
+  consumeOrionUrlCredential();
+  if (hasConsumedOrionCredential()) {
+    clearOrionCredentialCookies();
+  }
 
   const app = createApp(App);
 

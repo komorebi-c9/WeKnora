@@ -16,10 +16,10 @@ if [ "$SKILL_MB" -gt 512 ] 2>/dev/null; then
   SKILL_MB=512
 fi
 
-# 品牌名（默认 Lolr Ai）。见 src/constants/brand.ts：
+# 品牌名（默认 LoLR Knowledge）。见 src/constants/brand.ts：
 # 运行时配置优先于构建期 VITE_BRAND_NAME，因此换品牌只需改环境变量并重启前端容器。
 # 去掉引号、反斜杠与换行，避免环境变量把 config.js 的语法写坏。
-BRAND_NAME_VALUE=$(printf '%s' "${BRAND_NAME:-Lolr Ai}" | tr -d '"\\\r\n' | cut -c1-64)
+BRAND_NAME_VALUE=$(printf '%s' "${BRAND_NAME:-LoLR Knowledge}" | tr -d '"\\\r\n' | cut -c1-64)
 
 cat > /usr/share/nginx/html/config.js << EOF
 window.__RUNTIME_CONFIG__ = {

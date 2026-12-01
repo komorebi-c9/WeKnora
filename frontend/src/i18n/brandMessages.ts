@@ -7,9 +7,10 @@ import { BRAND_NAME } from '../constants/brand.ts'
 const SOURCE_BRAND = 'WeKnora'
 
 /**
- * 单独出现的 `Lolr`（后面没有跟着 `Ai`）也归一为完整品牌名，
- * 避免界面上同时出现 "Lolr" / "Lolr Ai" / "WeKnora" 三种写法。
+ * 历史文案里的旧品牌名（完整写法与单独写法）都归一为当前品牌名，
+ * 避免界面上继续出现 "Lolr" / "Lolr Ai" / "WeKnora"。
  */
+const LEGACY_FULL_BRAND = /Lolr\s*Ai\b/gi
 const STANDALONE_LOLR = /\bLolr\b(?!\s*Ai)/g
 
 /**
@@ -25,7 +26,11 @@ function isProtected(value: string): boolean {
 function rewriteString(value: string): string {
   if (isProtected(value)) return value
   // 用函数形式替换，避免 BRAND_NAME 里的 $& 之类被当作替换模式解析。
-  return value.split(SOURCE_BRAND).join(BRAND_NAME).replace(STANDALONE_LOLR, () => BRAND_NAME)
+  return value
+    .split(SOURCE_BRAND)
+    .join(BRAND_NAME)
+    .replace(LEGACY_FULL_BRAND, () => BRAND_NAME)
+    .replace(STANDALONE_LOLR, () => BRAND_NAME)
 }
 
 function rewriteValue(value: unknown): unknown {

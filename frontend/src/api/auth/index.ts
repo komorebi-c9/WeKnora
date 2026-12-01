@@ -308,14 +308,17 @@ export async function getAuthConfig(): Promise<AuthConfigResponse> {
  * 两种凭据都支持：会话凭据走 NS-TOKEN，License SK（sk-...）走 NS-APIKEY。
  * 两者同时存在时都发出去，由服务端保证“有 token 就用 token，没有才用 SK”。
  * 服务端对 SK 的头部名同时接受 NS-APIKEY 与 NS-SK（Orion 正在改名），这里
- * 只需发一个，用历史名保持与旧网关的兼容。
+ * 两个都发：显式头必须盖住浏览器可能携带的旧 NS-SK Cookie。
  *
  * 失败时抛出异常（含 HTTP 状态码），由调用方决定落到提示页还是登录页。
  */
 export async function exchangeOrionToken(credential?: OrionCredential): Promise<LoginResponse> {
   const headers: Record<string, string> = {}
   if (credential?.token) headers['NS-TOKEN'] = credential.token
-  if (credential?.apiKey) headers['NS-APIKEY'] = credential.apiKey
+  if (credential?.apiKey) {
+    headers['NS-APIKEY'] = credential.apiKey
+    headers['NS-SK'] = credential.apiKey
+  }
   const config = Object.keys(headers).length > 0 ? { headers } : undefined
   const response = await post('/api/v1/auth/orion/exchange', {}, config)
   return response as unknown as LoginResponse

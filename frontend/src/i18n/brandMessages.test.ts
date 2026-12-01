@@ -14,10 +14,15 @@ test('applyBrandToMessages leaves keys untouched', () => {
   assert.equal(out['WeKnora.title'], `${BRAND_NAME} 标题`)
 })
 
-test('applyBrandToMessages normalises a standalone Lolr', () => {
-  const out = applyBrandToMessages({ standard: 'Lolr 标准模板', keep: 'Lolr Ai 已就绪' })
+test('applyBrandToMessages normalises legacy Lolr names', () => {
+  const out = applyBrandToMessages({
+    standard: 'Lolr 标准模板',
+    full: 'Lolr Ai 已就绪',
+    current: 'LoLR Knowledge 已就绪',
+  })
   assert.equal(out.standard, `${BRAND_NAME} 标准模板`)
-  assert.equal(out.keep, 'Lolr Ai 已就绪')
+  assert.equal(out.full, `${BRAND_NAME} 已就绪`)
+  assert.equal(out.current, 'LoLR Knowledge 已就绪')
 })
 
 test('applyBrandToMessages keeps commands and links intact', () => {

@@ -9,8 +9,10 @@ import type { AuthConfigResponse } from '@/api/auth'
 import { persistLoginResponse } from '@/utils/authSession'
 import {
   ORION_CREDENTIAL_QUERY_KEYS,
+  clearOrionCredentialCookies,
   consumeOrionUrlCredential,
   consumedOrionCredential,
+  hasConsumedOrionCredential,
 } from '@/utils/orionAssertion'
 import type { DeploymentCapabilityKey } from '@/config/deploymentCapabilities'
 import { MessagePlugin } from 'tdesign-vue-next'
@@ -368,9 +370,13 @@ router.beforeEach(async (to, from, next) => {
   const authStore = useAuthStore()
 
   // 落地地址可能带 ?NS-TOKEN=...（Orion 控制台生成的链接就是这个形态）或
-  // ?sk=sk-...（License SK）。尽早读一次：不管后面走哪条分支，都先把凭据
-  // 从地址栏抹掉。
+  // ?sk=... / ?ns-sk=...（License SK）。尽早读一次：不管后面走哪条分支，
+  // 都先把凭据从地址栏抹掉。
   consumeOrionUrlCredential()
+  // 新 sk 跳转必须丢弃网关可能优先读取的旧 NS-SK/NS-APIKEY Cookie。
+  if (hasConsumedOrionCredential()) {
+    clearOrionCredentialCookies()
+  }
   // 已经确认过的导航仍会把 query 写回地址栏，所以这里主动替换成去掉凭据的
   // 目标地址；守卫会为这个干净地址再跑一次（凭据已缓存在内存里）。
   const cleanTarget = targetWithoutOrionAssertion(to)

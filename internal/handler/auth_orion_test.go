@@ -150,6 +150,13 @@ func TestOrionCredentialCarriers(t *testing.T) {
 			want:   "sk-query",
 		},
 		{
+			name:    "kebab-case NS-SK query carrier outranks a stale NS-SK cookie",
+			method:  http.MethodPost,
+			target:  "/api/v1/auth/orion/exchange?ns-sk=sk-query",
+			headers: map[string]string{"Cookie": "NS-SK=sk-cookie"},
+			want:    "sk-query",
+		},
+		{
 			name:    "explicit sk outranks a stale assertion cookie",
 			method:  http.MethodPost,
 			target:  "/api/v1/auth/orion/exchange?sk=sk-query",

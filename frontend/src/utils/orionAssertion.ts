@@ -1,8 +1,8 @@
 /**
  * Orion 凭据可能由门户以 URL 参数的形式挂在落地地址上：
  *   - 会话凭据：`?NS-TOKEN=...`（Orion 控制台生成的链接就是这个形态）
- *   - License SK：`?sk=sk-...` / `?NS-APIKEY=sk-...` / `?NS-SK=sk-...`
- *     （Orion 正在把 SK 的请求头从 NS-APIKEY 改名为 NS-SK，两种名字都认）
+ *   - License SK：`?sk=sk-...` / `?NS-APIKEY=sk-...` / `?NS-SK=sk-...` / `?ns-sk=sk-...`
+ *     （Orion 正在把 SK 的请求头从 NS-APIKEY 改名为 NS-SK，大小写/连字符写法都认）
  * Orion 自己的提取顺序就是 Header → Query → Cookie。地址栏会把它带进历史记录、
  * Referer 与截图，所以这里在首次读取时立刻从 URL 抹掉，并只保存在内存里。
  *
@@ -16,6 +16,7 @@ const ORION_API_KEY_KEYS = [
   // Orion 正在把 SK 的请求头从 NS-APIKEY 改名为 NS-SK；跳转链接若改用新名字
   // 也必须能识别，否则用户会落在"请从 Orion 重新进入"的页面上。
   'NS-SK',
+  'ns-sk',
   'ns_sk',
   'sk',
   'apiKey',
@@ -103,4 +104,34 @@ export function consumeOrionUrlCredential(): OrionCredential {
 /** 本次页面加载期间已知的凭据（可能来自地址栏，也可能为空）。 */
 export function consumedOrionCredential(): OrionCredential {
   return consumed
+}
+
+/** 本次页面加载是否携带了新的 Orion 凭据。 */
+export function hasConsumedOrionCredential(): boolean {
+  return Boolean(consumed.token || consumed.apiKey)
+}
+
+// 只清 SK 系 Cookie；NS-TOKEN 是 Orion 会话凭据，清掉会把用户从 Orion 登出。
+const ORION_COOKIE_NAMES = ['NS-APIKEY', 'NS-SK', 'ns_apikey', 'ns-sk', 'sk']
+
+/**
+ * 清掉网关/Orion 注入的旧凭据 Cookie。
+ *
+ * 新 sk 链接到达时，浏览器可能还带着上一个 sk 的 NS-SK/NS-APIKEY Cookie；
+ * 网关会优先用它而忽略链接里的新 sk，于是换取请求拿到 401。新凭据已经读进
+ * 内存并会作为显式请求头发出，所以这里可以安全地把旧 Cookie 过期掉。
+ * 非 HttpOnly 的 Cookie 可由前端清除；HttpOnly 的需要网关侧修正。
+ */
+export function clearOrionCredentialCookies(): void {
+  if (typeof document === 'undefined') return
+  const pathname = typeof window !== 'undefined' ? window.location?.pathname : ''
+  const paths = ['/']
+  if (pathname && pathname !== '/') {
+    paths.push(pathname.startsWith('/') ? pathname : `/${pathname}`)
+  }
+  for (const name of ORION_COOKIE_NAMES) {
+    for (const path of paths) {
+      document.cookie = `${name}=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=${path}; SameSite=Lax`
+    }
+  }
 }

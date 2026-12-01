@@ -46,7 +46,7 @@ COPY frontend .
 
 # 构建期注入版本；VITE_BASE_PATH 必须与 Orion 网关的 expose.route 一致
 ARG VITE_FRONTEND_COMMIT=unknown
-ARG VITE_BASE_PATH=/lolr-kb/
+ARG VITE_BASE_PATH=/lolr-knowledge/
 ENV VITE_FRONTEND_COMMIT=${VITE_FRONTEND_COMMIT}
 ENV VITE_BASE_PATH=${VITE_BASE_PATH}
 
@@ -203,7 +203,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     LANG=C.UTF-8 \
     TZ=Asia/Shanghai \
     PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers \
-    WEKNORA_BASE_PATH=/lolr-kb \
+    WEKNORA_BASE_PATH=/lolr-knowledge \
     VIRTUAL_ENV=/app/.venv \
     PATH="/app/.venv/bin:${PATH}"
 
