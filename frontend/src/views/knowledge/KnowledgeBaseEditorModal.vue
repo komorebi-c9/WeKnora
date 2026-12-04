@@ -780,17 +780,22 @@ const dsCount = ref(0)
 // only tenant Admin+ can mutate their share settings.
 const kbCreatorId = ref<string>('')
 const kbTenantId = ref<number>(0)
+const kbMyPermission = ref('')
 
 // Backend gate for /knowledge-bases/:id/shares (POST/PUT/DELETE) is
-// g.OwnedKBOrAdmin(): only the KB creator or tenant Admin+ may mutate
-// shares. Org-admins on a shared KB do NOT pass this guard, so they
-// would only see 403s if we let them try. Mirror the matrix here so
-// the buttons disappear instead of failing.
+// g.OwnedKBOrAdmin(): only the KB creator, tenant Admin+ or an explicit
+// owner grant may mutate shares. Org-admins on a shared KB do NOT pass this
+// guard, so they would only see 403s if we let them try. Mirror the matrix
+// here so the buttons disappear instead of failing.
 const canShareKB = computed(() => {
   if (!activeKbId.value) return false
   const userId = authStore.user?.id || ''
   if (kbCreatorId.value && userId && kbCreatorId.value === userId) return true
-  return authStore.hasRole('admin')
+  if (authStore.hasRole('admin')) return true
+  // User grants are intra-tenant only: an org-shared KB from another tenant
+  // never exposes the grant panel, even for a share "admin".
+  if (Number(kbTenantId.value || 0) !== Number(authStore.currentTenantId || 0)) return false
+  return kbMyPermission.value === 'owner' || kbMyPermission.value === 'admin'
 })
 
 const isKbOwner = computed(() => {
@@ -1121,6 +1126,7 @@ const loadKBData = async (
     generatedProfile.value = (kb as any).generated_profile || null
     kbCreatorId.value = (kb as any).creator_id || ''
     kbTenantId.value = Number((kb as any).tenant_id || 0)
+    kbMyPermission.value = String((kb as any).my_permission || '')
 
     // 设置表单数据
     const kbType = (kb.type as 'document' | 'faq') || 'document'
@@ -1944,6 +1950,7 @@ const resetState = () => {
   chunkingDirty.value = false
   kbCreatorId.value = ''
   kbTenantId.value = 0
+  kbMyPermission.value = ''
 }
 
 // 关闭弹窗

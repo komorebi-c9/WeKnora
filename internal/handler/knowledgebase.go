@@ -37,6 +37,7 @@ type KnowledgeBaseHandler struct {
 	profileService     interfaces.KnowledgeBaseProfileService
 	knowledgeService   interfaces.KnowledgeService
 	kbShareService     interfaces.KBShareService
+	kbUserGrantService interfaces.KBUserGrantService
 	agentShareService  interfaces.AgentShareService
 	asynqClient        interfaces.TaskEnqueuer
 	vectorStoreService interfaces.VectorStoreService // enriches KB responses with bound store display
@@ -56,6 +57,7 @@ func NewKnowledgeBaseHandler(
 	service interfaces.KnowledgeBaseService,
 	knowledgeService interfaces.KnowledgeService,
 	kbShareService interfaces.KBShareService,
+	kbUserGrantService interfaces.KBUserGrantService,
 	agentShareService interfaces.AgentShareService,
 	asynqClient interfaces.TaskEnqueuer,
 	vectorStoreService interfaces.VectorStoreService,
@@ -70,6 +72,7 @@ func NewKnowledgeBaseHandler(
 		service:            service,
 		knowledgeService:   knowledgeService,
 		kbShareService:     kbShareService,
+		kbUserGrantService: kbUserGrantService,
 		agentShareService:  agentShareService,
 		asynqClient:        asynqClient,
 		vectorStoreService: vectorStoreService,
@@ -594,8 +597,9 @@ func (h *KnowledgeBaseHandler) GetKnowledgeBase(c *gin.Context) {
 	tenantID := c.GetUint64(types.TenantIDContextKey.String())
 	storeView := h.resolveKBStoreView(c.Request.Context(), kb, tenantID)
 	var extras map[string]interface{}
-	if kb.TenantID != tenantID && permission != "" {
-		// Include my_permission in data so frontend can show role (e.g. "只读") instead of "--" for agent-visible KBs
+	if permission != "" {
+		// Include my_permission for cross-tenant shares, agent-visible KBs and
+		// same-tenant per-user grants so the UI can gate edit/manage actions.
 		extras = map[string]interface{}{"my_permission": permission}
 	}
 	c.JSON(http.StatusOK, gin.H{"success": true, "data": buildKBResponse(kb, storeView, extras)})
@@ -657,6 +661,52 @@ func (h *KnowledgeBaseHandler) ListKnowledgeBases(c *gin.Context) {
 		return
 	}
 
+	caller := types.CallerFromContext(ctx)
+	callerTenantID := caller.TenantID
+	if callerTenantID == 0 {
+		callerTenantID = c.GetUint64(types.TenantIDContextKey.String())
+	}
+	privileged := caller.Role.HasPermission(types.TenantRoleAdmin)
+	if scope, ok := types.TenantAPIKeyScopeFromContext(ctx); ok && scope.FullAccess {
+		privileged = true
+	}
+	permissions := make(map[string]types.KBUserRole)
+	if !privileged && h.kbUserGrantService != nil && caller.UserID != "" && callerTenantID != 0 {
+		kbIDs := make([]string, 0, len(kbs))
+		for _, kb := range kbs {
+			kbIDs = append(kbIDs, kb.ID)
+		}
+		permissions, err = h.kbUserGrantService.PermissionsByKnowledgeBaseIDs(ctx, caller.UserID, callerTenantID, kbIDs)
+		if err != nil {
+			logger.Warnf(ctx, "Failed to resolve user KB grants: %v", err)
+			permissions = make(map[string]types.KBUserRole)
+		}
+		visible := make([]*types.KnowledgeBase, 0, len(kbs))
+		for _, kb := range kbs {
+			if _, ok := permissions[kb.ID]; ok ||
+				(kb.CreatorID != "" && kb.CreatorID == caller.UserID) {
+				visible = append(visible, kb)
+			}
+		}
+		kbs = visible
+	}
+	for _, kb := range kbs {
+		if kb.CreatorID != "" && kb.CreatorID == caller.UserID {
+			kb.MyPermission = string(types.KBUserRoleOwner)
+			kb.Visibility = "created"
+			continue
+		}
+		if role, ok := permissions[kb.ID]; ok {
+			kb.MyPermission = string(role)
+			kb.Visibility = "shared"
+			continue
+		}
+		if privileged {
+			kb.MyPermission = string(types.KBUserRoleOwner)
+			kb.Visibility = "admin"
+		}
+	}
+
 	// Optional creator filter — drives the [All | Mine | Others] segmented
 	// control on the list page. We filter in-process rather than pushing
 	// down into SQL because the tenant-bounded KB list is small (typically
@@ -684,16 +734,15 @@ func (h *KnowledgeBaseHandler) ListKnowledgeBases(c *gin.Context) {
 	}
 	kbs = filterKnowledgeBasesForAPIKeyScope(ctx, kbs)
 
-	// Get share counts for all knowledge bases
-	if len(kbs) > 0 && h.kbShareService != nil {
+	// ShareCount in the main list now counts intra-tenant user grants.
+	if len(kbs) > 0 && h.kbUserGrantService != nil {
 		kbIDs := make([]string, len(kbs))
 		for i, kb := range kbs {
 			kbIDs[i] = kb.ID
 		}
-
-		shareCounts, err := h.kbShareService.CountSharesByKnowledgeBaseIDs(ctx, kbIDs)
+		shareCounts, err := h.kbUserGrantService.CountByKnowledgeBaseIDs(ctx, kbIDs)
 		if err != nil {
-			logger.Warnf(ctx, "Failed to get share counts: %v", err)
+			logger.Warnf(ctx, "Failed to get user grant counts: %v", err)
 		} else {
 			for _, kb := range kbs {
 				if count, ok := shareCounts[kb.ID]; ok {
@@ -708,7 +757,6 @@ func (h *KnowledgeBaseHandler) ListKnowledgeBases(c *gin.Context) {
 	// CreatorID 为空的老数据）就让字段为空，前端按 fallback 渲染。
 	enrichKBCreatorNames(ctx, h.userService, kbs)
 
-	callerTenantID := c.GetUint64(types.TenantIDContextKey.String())
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"data":    h.buildKBListResponse(ctx, kbs, callerTenantID),

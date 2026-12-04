@@ -63,6 +63,19 @@ immutable snapshots; deriving a context does not mutate a sibling search branch.
 They are not persisted as authority for subsequent requests. API-key scope is
 reapplied when consuming any grant.
 
+## Intra-tenant user grants
+
+A second, independent ACL covers knowledge bases shared between users of the
+same tenant. `kb_user_grants` binds one user to one KB with
+`viewer`/`editor`/`owner`; the service rejects inactive tenant memberships so
+revocation is immediate. Tenant Admin+, full-access API keys and principals
+without user-level ACL context keep their existing tenant reach. For other
+callers, `ResolveKB` and `KBPermissions` replace the old same-tenant read
+shortcut with this grant. An explicit `owner` grant is equivalent to KB
+creator management rights (including for a tenant Viewer), but never grants
+tenant-wide authority. Organization sharing is unchanged and is still resolved
+only for foreign-tenant KBs.
+
 ## Organization shares
 
 `KBSharePermissions` fixes the caller tenant and role for one operation and caches

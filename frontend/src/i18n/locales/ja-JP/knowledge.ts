@@ -714,6 +714,7 @@ export default {
     create: 'ナレッジベースを作成',
     subtitle: 'ナレッジベースを管理・整理します。ドキュメント型とFAQ型のナレッジベースに対応しています',
     sharedToOrgs: '{count}件の共有スペースに共有中',
+    sharedToMembers: '{count}人のメンバーに共有中',
     uninitializedBanner: '一部のナレッジベースが初期化されていません。ドキュメントを追加する前に、設定でモデル情報を設定してください。',
     empty: {
       title: 'ナレッジベースがまだありません',
@@ -1299,7 +1300,29 @@ export default {
       addShare: '共有',
       unshareConfirm: '「{name}」への共有を解除してもよろしいですか？',
       tip1: '共有すると、共有スペースのメンバーは付与された権限に応じてこのナレッジベースを利用できます',
-      tip2: '編集可能権限ではメンバーが内容を変更できます。読み取り専用権限では検索とQ&Aのみ行えます'
+      tip2: '編集可能権限ではメンバーが内容を変更できます。読み取り専用権限では検索とQ&Aのみ行えます',
+      user: {
+        title: '共有メンバー',
+        description: '共有スペースを作成せずに、このワークスペースからアクセスできるユーザーを指定します。',
+        hintTitle: 'メンバー権限について',
+        tip1: '権限が付与されたユーザーの一覧に、このナレッジベースが直接表示されます。',
+        tip2: '所有者は作成者と同じ管理権限、編集者はコンテンツ変更、閲覧者は検索とQ&Aのみ可能です。',
+        sharedTo: '付与済みユーザー',
+        searchPlaceholder: 'メンバーを検索',
+        addShare: 'ユーザーを付与',
+        selectUser: 'メンバーを選択',
+        permissionReadonly: '閲覧のみ',
+        permissionEditable: '編集可能',
+        permissionOwner: '所有者',
+        noGrants: '他のユーザーに権限がありません',
+        grantedBy: '付与者',
+        revokeConfirm: '「{name}」の権限を取り消しますか？',
+        revokeSuccess: '権限を取り消しました',
+        revokeFailed: '権限の取り消しに失敗しました',
+        shareSuccess: '権限を付与しました',
+        shareFailed: '権限の付与に失敗しました',
+        columns: { member: 'メンバー' }
+      }
     },
     messages: {
       loadModelsFailed: 'モデル一覧の読み込みに失敗しました',

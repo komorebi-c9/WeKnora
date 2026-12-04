@@ -24,6 +24,14 @@ location ^~ ${BASE_PATH}/api/ {
     include /etc/nginx/api-proxy.conf;
 }
 
+# Exactly /mcp (shared surface) must not 301 to /mcp/: the app redirects
+# /mcp/ back to /mcp with 307, so the trailing-slash rule alone loops.
+location = ${BASE_PATH}/mcp {
+    rewrite ^${BASE_PATH}(/.*)$ $1 break;
+    proxy_pass ${APP_SCHEME}://${APP_HOST}:${APP_PORT};
+    include /etc/nginx/api-proxy.conf;
+}
+
 location ^~ ${BASE_PATH}/mcp/ {
     rewrite ^${BASE_PATH}(/.*)$ $1 break;
     proxy_pass ${APP_SCHEME}://${APP_HOST}:${APP_PORT};

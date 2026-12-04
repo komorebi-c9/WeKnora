@@ -16,7 +16,7 @@
             :class="{ 'sq-refresh-spin': loading }"
           />
         </button>
-        <AssistantActionButton v-if="entries.length" icon-only
+        <AssistantActionButton v-if="!HIDDEN_ACTIVITY_ASSISTANT_ACTION && entries.length" icon-only
           :label="t('assistant.actions.summarizeActivity', { count: entries.length })"
           :query="activityAssistantQuery" :disabled="loading" />
       </div>
@@ -269,6 +269,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import AssistantActionButton from '@/components/assistant/AssistantActionButton.vue'
+import { HIDDEN_ACTIVITY_ASSISTANT_ACTION } from '@/config/uiVisibility'
 import { useI18n } from 'vue-i18n'
 import SettingDrawer from '@/components/settings/SettingDrawer.vue'
 import { AUDIT_ACTION_I18N_ROOTS } from '@/i18n/auditActionRegistry'

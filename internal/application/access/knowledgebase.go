@@ -115,9 +115,15 @@ func ResolveKB(ctx context.Context, request KBRequest, kb *types.KnowledgeBase, 
 		}, nil
 	}
 	if kb.TenantID == request.Caller.TenantID {
-		return grant(types.OrgRoleAdmin)
-	}
-	if shares != nil {
+		permission := localKBPermission(ctx, request.Caller, kb)
+		if permission.IsValid() && permission.HasPermission(required) {
+			return grant(permission)
+		}
+		// No direct grant: keep only the read-only shared-agent fallback below.
+		if required != types.OrgRoleViewer || agents == nil {
+			return nil, ErrForbidden
+		}
+	} else if shares != nil {
 		permissions := NewKBSharePermissions(ctx, shares, request.Caller.TenantID, request.Caller.Role)
 		permission, shared, err := permissions.Permission(kb.ID)
 		if err == nil && shared && permission.HasPermission(required) {

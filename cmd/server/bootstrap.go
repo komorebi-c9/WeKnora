@@ -14,6 +14,7 @@ import (
 	"go.uber.org/dig"
 
 	"github.com/Tencent/WeKnora/internal/application/service"
+	"github.com/Tencent/WeKnora/internal/config"
 	"github.com/Tencent/WeKnora/internal/logger"
 	"github.com/Tencent/WeKnora/internal/types/interfaces"
 )
@@ -53,6 +54,23 @@ func runStartupBootstrap(c *dig.Container) {
 		logger.Warnf(ctx, "[bootstrap] failed to resolve TenantAPIKeyService: %v", err)
 	}
 
+	// Every workspace gets its member-shared MCP endpoint before the server
+	// starts listening, so the built-in surface exists without anyone having
+	// to create it. Workspaces provisioned after this run are handled by
+	// MCPEndpointService on their first list / first MCP call.
+	if err := c.Invoke(func(
+		cfg *config.Config,
+		tenants interfaces.TenantService,
+		endpoints interfaces.MCPEndpointService,
+	) {
+		if cfg == nil || !cfg.OrionAuth.IsEnabled() {
+			return
+		}
+		provisionSharedMCPEndpoints(ctx, tenants, endpoints)
+	}); err != nil {
+		logger.Warnf(ctx, "[bootstrap] failed to resolve shared MCP provisioning dependencies: %v", err)
+	}
+
 	email := strings.TrimSpace(os.Getenv(bootstrapEnvVar))
 	if email == "" {
 		return
@@ -65,6 +83,42 @@ func runStartupBootstrap(c *dig.Container) {
 	}); err != nil {
 		logger.Warnf(ctx, "[bootstrap] failed to resolve UserService: %v", err)
 	}
+}
+
+// provisionSharedMCPEndpoints makes sure every active workspace carries its
+// system-provisioned shared MCP endpoint. It is idempotent: EnsureShared
+// returns the existing row (including a disabled one) and only inserts when
+// the workspace has none.
+func provisionSharedMCPEndpoints(
+	ctx context.Context, tenants interfaces.TenantService, endpoints interfaces.MCPEndpointService,
+) {
+	if tenants == nil || endpoints == nil {
+		return
+	}
+	rows, err := tenants.ListAllTenants(ctx)
+	if err != nil {
+		logger.Warnf(ctx, "[bootstrap] cannot list workspaces for shared MCP provisioning: %v", err)
+		return
+	}
+	ready := 0
+	for _, tenant := range rows {
+		if tenant == nil || tenant.ID == 0 {
+			continue
+		}
+		if strings.EqualFold(tenant.Status, "inactive") || strings.EqualFold(tenant.Status, "disabled") {
+			continue
+		}
+		ep, err := endpoints.EnsureShared(ctx, tenant.ID)
+		if err != nil {
+			logger.Warnf(ctx,
+				"[bootstrap] shared MCP provisioning failed for workspace %d: %v", tenant.ID, err)
+			continue
+		}
+		if ep != nil && ep.Enabled {
+			ready++
+		}
+	}
+	logger.Infof(ctx, "[bootstrap] shared MCP endpoint ready for %d workspace(s)", ready)
 }
 
 // bootstrapSystemAdmin promotes the user identified by `email` to system

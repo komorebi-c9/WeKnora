@@ -44,4 +44,19 @@ func TestMigrateLegacyStorageBackends(t *testing.T) {
 	require.NoError(t, db.Raw("SELECT storage_backend_id FROM knowledge_bases WHERE id = 'kb-a'").Scan(&kbBackend).Error)
 	assert.Equal(t, backend.ID, tenantDefault)
 	assert.Equal(t, backend.ID, kbBackend)
+
+	// An empty or dangling default is "no default" to the UI; the next startup
+	// must repair it instead of leaving the workspace unusable.
+	for _, bad := range []string{"", "missing-backend"} {
+		require.NoError(t, db.Exec(
+			"UPDATE tenants SET default_storage_backend_id = ? WHERE id = ?", bad, 7,
+		).Error)
+
+		migrateLegacyStorageBackends(db)
+
+		require.NoError(t, db.Raw(
+			"SELECT default_storage_backend_id FROM tenants WHERE id = 7",
+		).Scan(&tenantDefault).Error)
+		assert.Equal(t, backend.ID, tenantDefault, "default=%q should be repaired", bad)
+	}
 }

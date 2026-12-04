@@ -15,12 +15,15 @@ import {
 } from '@/config/contextualGuides'
 import { useAssistantStore } from '@/stores/assistant'
 import { useUIStore } from '@/stores/ui'
+import { HIDDEN_GUIDE_STEPS, type HiddenGuideStepKey } from '@/config/uiVisibility'
 import type { SpotlightGuideStep } from '@/types/spotlightGuide'
 
 const uiStore = useUIStore()
 const assistant = useAssistantStore()
 const active = ref(false)
 const assistantOnly = ref(false)
+/** 步骤是否参与引导（见 @/config/uiVisibility 的 HIDDEN_GUIDE_STEPS）。 */
+const isGuideStepVisible = (key: string) => !HIDDEN_GUIDE_STEPS.has(key as HiddenGuideStepKey)
 let openTimer: ReturnType<typeof setTimeout> | null = null
 let settingsOpenedByGuide = false
 
@@ -32,45 +35,48 @@ const assistantStep = computed<SpotlightGuideStep>(() => ({
   optional: !assistantOnly.value,
 }))
 
-const steps = computed<SpotlightGuideStep[]>(() => assistantOnly.value ? [assistantStep.value] : [
-  { key: 'welcome' },
-  ...(assistant.entry !== 'palette' ? [assistantStep.value] : []),
-  {
-    key: 'knowledge',
-    target: '[data-guide="nav-knowledge-bases"]',
-    placement: 'right',
-    before: () => uiStore.expandSidebar(),
-  },
-  {
-    key: 'agents',
-    target: '[data-guide="nav-agents"]',
-    placement: 'right',
-    optional: true,
-    before: () => uiStore.expandSidebar(),
-  },
-  {
-    key: 'chat',
-    target: '[data-guide="nav-creatChat"]',
-    placement: 'right',
-    before: () => uiStore.expandSidebar(),
-  },
-  {
-    key: 'settings',
-    target: '[data-guide="user-menu"]',
-    placement: 'right',
-    before: () => uiStore.expandSidebar(),
-  },
-  {
-    key: 'models',
-    target: '[data-guide="settings-add-model"], [data-guide="settings-models"]',
-    placement: 'left',
-    before: () => {
-      uiStore.openSettings('models')
-      settingsOpenedByGuide = true
+const steps = computed<SpotlightGuideStep[]>(() => {
+  const list: SpotlightGuideStep[] = assistantOnly.value ? [assistantStep.value] : [
+    { key: 'welcome' },
+    ...(assistant.entry !== 'palette' ? [assistantStep.value] : []),
+    {
+      key: 'knowledge',
+      target: '[data-guide="nav-knowledge-bases"]',
+      placement: 'right',
+      before: () => uiStore.expandSidebar({ persist: false }),
     },
-  },
-  { key: 'done' },
-])
+    {
+      key: 'agents',
+      target: '[data-guide="nav-agents"]',
+      placement: 'right',
+      optional: true,
+      before: () => uiStore.expandSidebar({ persist: false }),
+    },
+    {
+      key: 'chat',
+      target: '[data-guide="nav-creatChat"]',
+      placement: 'right',
+      before: () => uiStore.expandSidebar({ persist: false }),
+    },
+    {
+      key: 'settings',
+      target: '[data-guide="user-menu"]',
+      placement: 'right',
+      before: () => uiStore.expandSidebar({ persist: false }),
+    },
+    {
+      key: 'models',
+      target: '[data-guide="settings-add-model"], [data-guide="settings-models"]',
+      placement: 'left',
+      before: () => {
+        uiStore.openSettings('models')
+        settingsOpenedByGuide = true
+      },
+    },
+    { key: 'done' },
+  ]
+  return list.filter((step) => isGuideStepVisible(step.key))
+})
 
 const closeGuideSettings = () => {
   if (settingsOpenedByGuide) {
@@ -104,8 +110,9 @@ const scheduleAutoGuide = () => {
   if (active.value || isGlobalUserGuideDone()) return
 
   const upgrading = localStorage.getItem(GLOBAL_USER_GUIDE_KEY) === '1'
-  if (upgrading && (assistant.visible || assistant.entry === 'palette')) {
-    // The user has already opened the assistant, or chose to hide its entry.
+  if (upgrading && (!isGuideStepVisible('assistant') || assistant.visible || assistant.entry === 'palette')) {
+    // The user has already opened the assistant, chose to hide its entry, or the
+    // assistant step is not part of the guide at all.
     localStorage.setItem(ASSISTANT_ENTRY_GUIDE_KEY, '1')
     return
   }

@@ -10,6 +10,7 @@ import (
 	"github.com/Tencent/WeKnora/internal/config"
 	"github.com/Tencent/WeKnora/internal/logger"
 	"github.com/Tencent/WeKnora/internal/types"
+	"github.com/Tencent/WeKnora/internal/types/interfaces"
 	"github.com/gin-gonic/gin"
 )
 
@@ -246,6 +247,39 @@ func RequireOwnershipOrRole(min types.TenantRole, lookup CreatorLookup, cfg *con
 			})
 		}
 		c.Abort()
+	}
+}
+
+// RequireKBOwnerOrRole extends RequireOwnershipOrRole with explicit KB user
+// grants. An "owner" grant is equivalent to the KB creator's management right,
+// including for a tenant Viewer, but is scoped to the exact KB.
+//
+// The grant lookup only runs when it can change the outcome: it is skipped
+// for privileged tenant roles, API-key principals and the dormant RBAC
+// rollout window, where the fallback already allows the request.
+func RequireKBOwnerOrRole(
+	resolveKBID KBIDResolver,
+	lookup CreatorLookup,
+	cfg *config.Config,
+	grants interfaces.KBUserGrantService,
+) gin.HandlerFunc {
+	fallback := RequireOwnershipOrRole(types.TenantRoleAdmin, lookup, cfg)
+	return func(c *gin.Context) {
+		ctx := c.Request.Context()
+		caller := types.CallerFromContext(ctx)
+		_, apiKey := types.TenantAPIKeyScopeFromContext(ctx)
+		if grants != nil && rbacEnforcementEnabled(cfg) && !apiKey &&
+			!caller.Role.HasPermission(types.TenantRoleAdmin) && caller.UserID != "" {
+			kbID, err := resolveKBID(c)
+			if err == nil && kbID != "" {
+				role, ok, checkErr := grants.CheckPermission(ctx, kbID, caller.UserID, caller.TenantID)
+				if checkErr == nil && ok && role == types.KBUserRoleOwner {
+					c.Next()
+					return
+				}
+			}
+		}
+		fallback(c)
 	}
 }
 

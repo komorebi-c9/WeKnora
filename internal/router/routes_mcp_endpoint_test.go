@@ -250,20 +250,24 @@ func TestMCPModernHeadersPreflight(t *testing.T) {
 	r := NewRouter(RouterParams{
 		Config: &config.Config{Tenant: &config.TenantConfig{}}, SystemHandler: &handler.SystemHandler{},
 	})
-	req := httptest.NewRequest(http.MethodOptions, "/mcp/ep-1", nil)
-	req.Header.Set("Origin", "https://client.example")
-	req.Header.Set("Access-Control-Request-Method", "POST")
-	req.Header.Set("Access-Control-Request-Headers",
-		"authorization,content-type,mcp-protocol-version,mcp-method,mcp-name")
-	w := httptest.NewRecorder()
-	r.ServeHTTP(w, req)
-	if w.Code != http.StatusNoContent {
-		t.Fatalf("preflight status: %d", w.Code)
-	}
-	allowed := strings.ToLower(w.Header().Get("Access-Control-Allow-Headers"))
-	for _, name := range []string{"authorization", "content-type", "mcp-protocol-version", "mcp-method", "mcp-name"} {
-		if !strings.Contains(","+allowed+",", ","+name+",") {
-			t.Errorf("preflight does not allow %s", name)
+	for _, path := range []string{"/mcp/ep-1", "/mcp"} {
+		req := httptest.NewRequest(http.MethodOptions, path, nil)
+		req.Header.Set("Origin", "https://client.example")
+		req.Header.Set("Access-Control-Request-Method", "POST")
+		req.Header.Set("Access-Control-Request-Headers",
+			"authorization,content-type,mcp-protocol-version,mcp-method,mcp-name,ns-sk")
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		if w.Code != http.StatusNoContent {
+			t.Fatalf("%s preflight status: %d", path, w.Code)
+		}
+		allowed := strings.ToLower(w.Header().Get("Access-Control-Allow-Headers"))
+		for _, name := range []string{
+			"authorization", "content-type", "mcp-protocol-version", "mcp-method", "mcp-name", "ns-sk",
+		} {
+			if !strings.Contains(","+allowed+",", ","+name+",") {
+				t.Errorf("%s preflight does not allow %s", path, name)
+			}
 		}
 	}
 }
@@ -301,6 +305,39 @@ type stubMCPEndpointServiceForRoutes struct {
 	interfaces.MCPEndpointService
 }
 
+type dispatchMCPEndpointService struct {
+	interfaces.MCPEndpointService
+}
+
+func (*dispatchMCPEndpointService) Authenticate(
+	context.Context, string, string,
+) (*types.MCPEndpoint, error) {
+	return nil, service.ErrMCPEndpointTokenInvalid
+}
+
+// TestMCPServerRouteSurfaces pins the public path split: /mcp is the shared
+// Orion surface (no tenant id in the URL), /mcp/{id} keeps the historical
+// endpoint-token surface.
+func TestMCPServerRouteSurfaces(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	engine := gin.New()
+	srv := mcpserver.NewServer(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	RegisterMCPServerRoutes(engine, srv, &dispatchMCPEndpointService{}, nil, nil, nil, nil, nil, nil)
+
+	shared := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader("{}"))
+	shared.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	engine.ServeHTTP(w, shared)
+	require.Equal(t, http.StatusServiceUnavailable, w.Code, w.Body.String())
+
+	endpoint := httptest.NewRequest(http.MethodPost, "/mcp/0b54e5a1-4c1a-4c73-9b1e-2f6f6a1f0000",
+		strings.NewReader("{}"))
+	endpoint.Header.Set("Content-Type", "application/json")
+	w = httptest.NewRecorder()
+	engine.ServeHTTP(w, endpoint)
+	require.Equal(t, http.StatusUnauthorized, w.Code, w.Body.String())
+}
+
 // TestMCPServerRoutesAreMountedAndReported guards the public MCP surface:
 // the transport must be reachable on every Streamable HTTP method and the
 // deployment capability must flip on only when all three collaborators are
@@ -309,13 +346,16 @@ func TestMCPServerRoutesAreMountedAndReported(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	engine := gin.New()
 	srv := mcpserver.NewServer(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
-	RegisterMCPServerRoutes(engine, srv, &stubMCPEndpointServiceForRoutes{}, nil)
+	RegisterMCPServerRoutes(engine, srv, &stubMCPEndpointServiceForRoutes{}, nil, nil, nil, nil, nil, nil)
 
 	routes := map[string]bool{}
 	for _, r := range engine.Routes() {
 		routes[r.Method+" "+r.Path] = true
 	}
 	for _, method := range []string{"POST", "GET", "DELETE"} {
+		if !routes[method+" /mcp"] {
+			t.Errorf("%s /mcp not registered", method)
+		}
 		if !routes[method+" /mcp/:endpoint_id"] {
 			t.Errorf("%s /mcp/:endpoint_id not registered", method)
 		}

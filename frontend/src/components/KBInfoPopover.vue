@@ -66,7 +66,7 @@
                 {{ formatStringDate(new Date(currentSharedKb.shared_at)) }}
               </span>
             </div>
-            <div v-else-if="effectiveKBPermission" class="kb-info-card-row">
+            <div v-else-if="showSourceRow && effectiveKBPermission" class="kb-info-card-row">
               <span class="kb-info-card-label">{{ t('knowledgeBase.infoCard.source') }}</span>
               <span class="kb-info-card-value">{{ t('knowledgeList.detail.sourceTypeAgent') }}</span>
             </div>
@@ -168,6 +168,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import VectorStoreBadge from '@/components/VectorStoreBadge.vue'
+import { HIDDEN_KB_INFO_ROWS } from '@/config/uiVisibility'
 import { useOrganizationStore } from '@/stores/organization'
 import { useAuthStore } from '@/stores/auth'
 import { formatStringDate } from '@/utils'
@@ -209,6 +210,9 @@ const currentSharedKb = computed(() => {
 })
 
 const isViaShare = computed<boolean>(() => !!currentSharedKb.value)
+
+/** 来源行是否展示（见 @/config/uiVisibility 的 HIDDEN_KB_INFO_ROWS）。 */
+const showSourceRow = !HIDDEN_KB_INFO_ROWS.has('source')
 
 const effectiveKBPermission = computed<string>(() => {
   const id = props.kbInfo?.id || ''

@@ -194,7 +194,11 @@ const (
 	AuditActionKBShareAdded             AuditAction = "kb.share_added"
 	AuditActionKBSharePermissionChanged AuditAction = "kb.share_permission_changed"
 	AuditActionKBShareRemoved           AuditAction = "kb.share_removed"
-	AuditActionWikiContentChanged       AuditAction = "wiki.content_changed"
+
+	AuditActionKBUserGrantAdded   AuditAction = "kb.user_grant_added"
+	AuditActionKBUserGrantChanged AuditAction = "kb.user_grant_changed"
+	AuditActionKBUserGrantRemoved AuditAction = "kb.user_grant_removed"
+	AuditActionWikiContentChanged AuditAction = "wiki.content_changed"
 
 	AuditActionFAQImportStarted   AuditAction = "faq.import_started"
 	AuditActionFAQImportCompleted AuditAction = "faq.import_completed"

@@ -27,6 +27,9 @@ type MCPEndpointUpdate struct {
 	Tools              *[]string
 	DefaultAgentID     *string
 	RateLimitPerMinute *int
+	// Shared toggles the tenant-wide /mcp surface. Enabling it
+	// requires Orion SSO and at most one shared endpoint per tenant.
+	Shared *bool
 }
 
 // MCPEndpointService manages the lifecycle of workspace MCP endpoints and
@@ -45,4 +48,13 @@ type MCPEndpointService interface {
 	// enabled endpoint whose ID matches. It returns ErrMCPEndpointNotFound or
 	// ErrMCPEndpointDisabled style sentinels on failure.
 	Authenticate(ctx context.Context, endpointID, token string) (*types.MCPEndpoint, error)
+	// GetShared returns the tenant's enabled shared endpoint, i.e. the
+	// configuration behind /mcp. It returns ErrMCPEndpointNotFound
+	// when the workspace has not published one.
+	GetShared(ctx context.Context, tenantID uint64) (*types.MCPEndpoint, error)
+	// EnsureShared makes sure the tenant has its system-provisioned shared
+	// endpoint, creating the default one when it is missing. It is idempotent,
+	// leaves an existing row untouched, and is a no-op when Orion SSO is
+	// disabled (the shared surface cannot authenticate without it).
+	EnsureShared(ctx context.Context, tenantID uint64) (*types.MCPEndpoint, error)
 }

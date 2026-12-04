@@ -489,7 +489,29 @@ export default {
       addShare: '共享',
       unshareConfirm: '确定要取消对「{name}」的共享吗？',
       tip1: '共享后，空间成员将根据设定的权限访问此知识库',
-      tip2: '可编辑权限允许成员修改知识库内容，只读权限仅允许检索和问答'
+      tip2: '可编辑权限允许成员修改知识库内容，只读权限仅允许检索和问答',
+      user: {
+        title: '共享成员',
+        description: '指定本空间内可访问此知识库的用户，无需创建共享空间。',
+        hintTitle: '成员授权说明',
+        tip1: '被授权用户将直接在其知识库列表中看到此知识库。',
+        tip2: '所有者拥有与知识库创建者相同的管理权限；编辑者可修改内容；只读用户仅可检索和问答。',
+        sharedTo: '已授权用户',
+        searchPlaceholder: '搜索成员',
+        addShare: '授权用户',
+        selectUser: '选择成员',
+        permissionReadonly: '可访问（只读）',
+        permissionEditable: '可编辑',
+        permissionOwner: '所有者',
+        noGrants: '尚未授权其他用户',
+        grantedBy: '授权人',
+        revokeConfirm: '确定要取消对「{name}」的授权吗？',
+        revokeSuccess: '已取消授权',
+        revokeFailed: '取消授权失败',
+        shareSuccess: '授权成功',
+        shareFailed: '授权失败',
+        columns: { member: '成员' }
+      }
     },
     buttons: {
       create: '创建知识库',
@@ -1008,6 +1030,7 @@ export default {
     create: '新建知识库',
     subtitle: '管理和组织您的知识库，支持文档型和问答型知识库',
     sharedToOrgs: '已共享给 {count} 个空间',
+    sharedToMembers: '已分享给 {count} 位成员',
     uninitializedBanner: '部分知识库尚未初始化，需要先在设置中配置模型信息才能添加知识文档',
     features: {
       knowledgeGraph: '知识图谱',

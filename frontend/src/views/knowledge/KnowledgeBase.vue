@@ -64,6 +64,7 @@ import {
   shouldRefreshWikiStatusAfterKnowledgePoll,
 } from './wikiStatusRefresh';
 import { stalledMinutes, STALLED_POLL_INTERVAL_MS } from '@/utils/knowledgeProcessingStall';
+import { HIDDEN_BATCH_ASSISTANT_ACTION } from '@/config/uiVisibility';
 import { listMoveTargets, moveKnowledge, getKnowledgeMoveProgress } from '@/api/knowledge-base';
 import { resolveKnowledgeDownloadFileName } from './knowledgeDownloadFileName';
 import {
@@ -2818,7 +2819,7 @@ const handleKBEditorSuccess = (kbIdValue: string) => {
                   @batch-tag="handleBatchTag" @download="handleBatchDownload" @select-loaded="toggleSelectAll(true)"
                   @move-to-folder="(path: string) => moveKnowledgeIntoFolder(Array.from(selectedIds), path)">
                   <template #assistant>
-                    <AssistantActionsButton v-if="selectedIds.size" :label="$t('assistant.actions.processSelected')"
+                    <AssistantActionsButton v-if="!HIDDEN_BATCH_ASSISTANT_ACTION && selectedIds.size" :label="$t('assistant.actions.processSelected')"
                       :actions="selectedDocumentAssistantActions"
                       :disabled="batchDeleting || batchReparsing || batchTagging || batchDownloading" />
                   </template>

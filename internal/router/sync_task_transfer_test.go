@@ -70,7 +70,7 @@ func newLiteTransferHarness(t *testing.T) *liteTransferHarness {
 	syncExec := NewSyncTaskExecutor()
 	kbService := service.NewKnowledgeBaseService(
 		kbRepository, kgRepository, chunkRepository,
-		nil, nil, nil, nil, nil,
+		nil, nil, nil, nil, nil, nil,
 		tenantRepository, localFiles, nil, nil,
 		syncExec, nil, nil, nil, nil, nil, nil, nil, nil,
 	)
@@ -89,7 +89,7 @@ func newLiteTransferHarness(t *testing.T) *liteTransferHarness {
 	syncExec.RegisterHandler(types.TypeKnowledgeMove, kgService.ProcessKnowledgeMove)
 
 	kbHandler := handler.NewKnowledgeBaseHandler(
-		cfg, kbService, kgService, nil, nil, syncExec, nil, nil, localFiles, nil, nil,
+		cfg, kbService, kgService, nil, nil, nil, syncExec, nil, nil, localFiles, nil, nil,
 	)
 	kgHandler := handler.NewKnowledgeHandler(
 		cfg, kgService, kbService, nil, nil, chunkSvc, nil, nil, syncExec, nil, nil,

@@ -159,3 +159,27 @@ test('isSharedKbEditable treats admin/editor as editable, others read-only', () 
   assert.equal(isSharedKbEditable('viewer'), false)
   assert.equal(isSharedKbEditable(undefined), false)
 })
+
+test('isSharedKbEditable treats an owner user-grant as editable', () => {
+  assert.equal(isSharedKbEditable('owner'), true)
+})
+
+test('collapsing duplicate grants keeps owner as the most privileged', () => {
+  const result = mergeAllScopeKnowledgeBases(
+    [],
+    [shared('x', 'viewer', { share_id: 's1' }), shared('x', 'owner', { share_id: 's2' })],
+    ME,
+  )
+  assert.equal(result.length, 1)
+  assert.equal((result[0] as { permission: string }).permission, 'owner')
+  assert.equal(isSharedKbEditable((result[0] as { permission: string }).permission), true)
+})
+
+test('orders an owner-granted KB with the editable shared group', () => {
+  const result = mergeAllScopeKnowledgeBases(
+    [owned('mine')],
+    [shared('viewer-only', 'viewer'), shared('owner-granted', 'owner')],
+    ME,
+  )
+  assert.deepEqual(keys(result), ['mine', 'owner-granted', 'viewer-only'])
+})

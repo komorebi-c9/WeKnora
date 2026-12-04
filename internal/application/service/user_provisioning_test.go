@@ -88,6 +88,65 @@ func TestUserServiceRegisterTenantlessSkipsTenantCreation(t *testing.T) {
 	}
 }
 
+type provisioningMCPEndpoints struct {
+	interfaces.MCPEndpointService
+	tenants []uint64
+	err     error
+}
+
+func (p *provisioningMCPEndpoints) EnsureShared(
+	_ context.Context, tenantID uint64,
+) (*types.MCPEndpoint, error) {
+	p.tenants = append(p.tenants, tenantID)
+	if p.err != nil {
+		return nil, p.err
+	}
+	return &types.MCPEndpoint{ID: "shared", TenantID: tenantID, Shared: true, Enabled: true}, nil
+}
+
+// A workspace must carry its system-provisioned shared MCP endpoint from the
+// moment it is created, not only after the first settings visit.
+func TestUserServiceProvisionsSharedMCPEndpointWithWorkspace(t *testing.T) {
+	repo := &provisioningUserRepo{}
+	tenantSvc := &provisioningTenantService{}
+	endpoints := &provisioningMCPEndpoints{}
+	svc := &userService{userRepo: repo, tenantService: tenantSvc, mcpEndpoints: endpoints}
+
+	if _, err := svc.Register(context.Background(), &types.RegisterRequest{
+		Username:           "alice",
+		Email:              "alice@example.com",
+		Password:           "supersecret",
+		TenantProvisioning: types.TenantProvisioningCreatePersonal,
+	}); err != nil {
+		t.Fatalf("Register: %v", err)
+	}
+	if len(endpoints.tenants) != 1 || endpoints.tenants[0] != 99 {
+		t.Fatalf("EnsureShared calls = %v, want [99]", endpoints.tenants)
+	}
+}
+
+// Provisioning is best-effort: a failure must not roll back a workspace the
+// user is already being registered into.
+func TestUserServiceKeepsWorkspaceWhenSharedMCPProvisioningFails(t *testing.T) {
+	repo := &provisioningUserRepo{}
+	tenantSvc := &provisioningTenantService{}
+	endpoints := &provisioningMCPEndpoints{err: errors.New("db down")}
+	svc := &userService{userRepo: repo, tenantService: tenantSvc, mcpEndpoints: endpoints}
+
+	user, err := svc.Register(context.Background(), &types.RegisterRequest{
+		Username:           "alice",
+		Email:              "alice@example.com",
+		Password:           "supersecret",
+		TenantProvisioning: types.TenantProvisioningCreatePersonal,
+	})
+	if err != nil {
+		t.Fatalf("Register must survive provisioning failure: %v", err)
+	}
+	if user.TenantID != 99 || repo.created == nil {
+		t.Fatalf("workspace was not kept: user=%+v", user)
+	}
+}
+
 func TestResolveLoginTenantIDRepairsTenantlessUserWithMembership(t *testing.T) {
 	repo := &provisioningUserRepo{}
 	tenantSvc := &provisioningTenantService{}

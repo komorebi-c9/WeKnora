@@ -6,6 +6,16 @@
 export const MCP_TOKEN_PLACEHOLDER = '<YOUR_TOKEN>'
 
 /**
+ * Shared endpoints are authenticated per user: the client sends the caller's
+ * own Orion API key (an `sk-...` key) instead of an endpoint token. It travels
+ * as a standard `Authorization: Bearer` header, so every MCP client's built-in
+ * bearer support works without a custom NS-SK header. The placeholder is
+ * deliberately distinct from MCP_TOKEN_PLACEHOLDER so a copied snippet never
+ * looks like it accepts a WeKnora endpoint token.
+ */
+export const MCP_ORION_SK_PLACEHOLDER = '<YOUR_ORION_API_KEY>'
+
+/**
  * Derive the public MCP URL from the displayed API base (".../api/v1") and
  * the endpoint path ("/mcp/<id>") returned by the backend.
  */
@@ -91,6 +101,49 @@ export function buildStdioBridgeSnippet(name: string, url: string, token: string
     null,
     2,
   )
+}
+
+function orionCredentialHeaders(): Record<string, string> {
+  return { Authorization: `Bearer ${MCP_ORION_SK_PLACEHOLDER}` }
+}
+
+/** Cursor-compatible JSON for the tenant-wide shared endpoint (Orion bearer key). */
+export function buildSharedHttpClientSnippet(name: string, url: string, id = ''): string {
+  return JSON.stringify(
+    {
+      mcpServers: {
+        [mcpServerKey(name, id)]: {
+          url,
+          headers: orionCredentialHeaders(),
+        },
+      },
+    },
+    null,
+    2,
+  )
+}
+
+/** Ready-to-copy workspace .vscode/mcp.json for the shared endpoint. */
+export function buildSharedVsCodeClientSnippet(name: string, url: string, id = ''): string {
+  return JSON.stringify(
+    {
+      servers: {
+        [mcpServerKey(name, id)]: {
+          type: 'http',
+          url,
+          headers: orionCredentialHeaders(),
+        },
+      },
+    },
+    null,
+    2,
+  )
+}
+
+/** Claude Code one-liner for the shared endpoint (Orion bearer key). */
+export function buildSharedClaudeCodeCommand(name: string, url: string, id = ''): string {
+  const auth = `Authorization: Bearer ${MCP_ORION_SK_PLACEHOLDER}`
+  return `claude mcp add --transport http ${mcpServerKey(name, id)} ${url} --header "${auth}"`
 }
 
 export interface ToolCatalogEntry {

@@ -208,6 +208,7 @@ func BuildContainer(container *dig.Container) *dig.Container {
 	must(container.Provide(repository.NewCustomAgentRepository))
 	must(container.Provide(repository.NewOrganizationRepository))
 	must(container.Provide(repository.NewKBShareRepository))
+	must(container.Provide(repository.NewKBUserGrantRepository))
 	must(container.Provide(repository.NewAgentShareRepository))
 	must(container.Provide(repository.NewEmbedChannelRepository))
 	must(container.Provide(repository.NewMCPEndpointRepository))
@@ -274,6 +275,7 @@ func BuildContainer(container *dig.Container) *dig.Container {
 	must(container.Provide(service.NewTenantAPIKeyService))
 	must(container.Provide(service.NewTenantMemberService))
 	must(container.Provide(service.NewTenantInvitationService))
+	must(container.Provide(service.NewOrionAuditService))
 	must(container.Provide(service.NewAuditLogService))
 	must(container.Provide(service.NewAuditLogRetentionRunner))
 	must(container.Provide(service.NewKnowledgeBaseService))
@@ -282,6 +284,7 @@ func BuildContainer(container *dig.Container) *dig.Container {
 	must(
 		container.Provide(service.NewKBShareService),
 	) // KBShareService must be registered before KnowledgeService and KnowledgeTagService
+	must(container.Provide(service.NewKBUserGrantService))
 	must(container.Provide(service.NewAgentShareService))
 	must(container.Provide(service.NewKnowledgeService))
 	must(container.Provide(service.NewSpanTracker))
@@ -1321,16 +1324,59 @@ func migrateLegacyStorageBackends(db *gorm.DB) {
 			}
 			backendIDs[provider] = backend.ID
 		}
-		if tenant.DefaultStorageBackendID == nil {
-			if id := backendIDs[defaultProvider]; id != "" {
-				if err := db.Model(&types.Tenant{}).Where("id = ?", tenant.ID).Update("default_storage_backend_id", id).Error; err != nil {
-					logger.Warnf(
-						context.Background(),
-						"Failed to set default storage backend for workspace %d: %v",
-						tenant.ID,
-						err,
-					)
+		currentDefault := ""
+		if tenant.DefaultStorageBackendID != nil {
+			currentDefault = strings.TrimSpace(*tenant.DefaultStorageBackendID)
+		}
+		if currentDefault != "" {
+			// An empty string and a dangling/disabled id are both "no usable
+			// default" to the UI, even though the pointer is non-nil.
+			var usable int64
+			if err := db.Model(&types.StorageBackend{}).
+				Where("tenant_id = ? AND id = ? AND status = ?",
+					tenant.ID, currentDefault, types.StorageBackendStatusActive).
+				Count(&usable).Error; err != nil {
+				logger.Warnf(
+					context.Background(),
+					"Failed to verify default storage backend %s for workspace %d: %v",
+					currentDefault, tenant.ID, err,
+				)
+			} else if usable == 0 {
+				logger.Warnf(
+					context.Background(),
+					"Workspace %d default storage backend %s is missing or disabled; reassigning",
+					tenant.ID, currentDefault,
+				)
+				currentDefault = ""
+			}
+		}
+		if currentDefault == "" {
+			id := backendIDs[defaultProvider]
+			if id == "" {
+				for _, candidate := range backendIDs {
+					id = candidate
+					break
 				}
+			}
+			if id == "" {
+				logger.Warnf(
+					context.Background(),
+					"Workspace %d has no usable storage backend after migration (STORAGE_TYPE=%q)",
+					tenant.ID, defaultProvider,
+				)
+			} else if err := db.Model(&types.Tenant{}).Where("id = ?", tenant.ID).Update("default_storage_backend_id", id).Error; err != nil {
+				logger.Warnf(
+					context.Background(),
+					"Failed to set default storage backend for workspace %d: %v",
+					tenant.ID,
+					err,
+				)
+			} else {
+				logger.Infof(
+					context.Background(),
+					"Set default storage backend %s for workspace %d (provider=%s)",
+					id, tenant.ID, defaultProvider,
+				)
 			}
 		}
 

@@ -116,6 +116,10 @@ type userService struct {
 	// Orion catalogue; nil-safe, and only meaningful when Orion model mode
 	// is enabled.
 	modelSync *OrionModelSync
+	// mcpEndpoints provisions the member-shared MCP endpoint as soon as a
+	// workspace is created. Nil-safe: every other path also backfills it
+	// lazily on first use.
+	mcpEndpoints interfaces.MCPEndpointService
 }
 
 // NewUserService creates a new user service instance
@@ -127,6 +131,7 @@ func NewUserService(
 	memberService interfaces.TenantMemberService,
 	systemSettingSvc interfaces.SystemSettingService,
 	modelSync *OrionModelSync,
+	mcpEndpoints interfaces.MCPEndpointService,
 ) interfaces.UserService {
 	return &userService{
 		userRepo:         userRepo,
@@ -136,6 +141,7 @@ func NewUserService(
 		config:           configInfo,
 		systemSettingSvc: systemSettingSvc,
 		modelSync:        modelSync,
+		mcpEndpoints:     mcpEndpoints,
 	}
 }
 
@@ -153,11 +159,30 @@ func (s *userService) complexPasswordEnabled(ctx context.Context) bool {
 func (s *userService) createPersonalWorkspace(ctx context.Context, username string) (*types.Tenant, error) {
 	// Note: RetrieverEngines is left empty - system will use defaults
 	// from RETRIEVE_DRIVER env.
-	return s.tenantService.CreateTenant(ctx, &types.Tenant{
+	tenant, err := s.tenantService.CreateTenant(ctx, &types.Tenant{
 		Name:        fmt.Sprintf("%s's Workspace", secutils.SanitizeForLog(username)),
 		Description: "Default workspace",
 		Status:      "active",
 	})
+	if err != nil {
+		return nil, err
+	}
+	s.provisionSharedMCPEndpoint(ctx, tenant)
+	return tenant, nil
+}
+
+// provisionSharedMCPEndpoint stores the member-shared MCP endpoint as part of
+// workspace creation, so the built-in surface exists from the first moment the
+// workspace does. Best-effort: List / GetShared backfill it lazily, so a
+// failure here must never abort tenant creation.
+func (s *userService) provisionSharedMCPEndpoint(ctx context.Context, tenant *types.Tenant) {
+	if s.mcpEndpoints == nil || tenant == nil || tenant.ID == 0 {
+		return
+	}
+	if _, err := s.mcpEndpoints.EnsureShared(ctx, tenant.ID); err != nil {
+		logger.Warnf(ctx, "Failed to provision the shared MCP endpoint for workspace %d: %v",
+			tenant.ID, err)
+	}
 }
 
 // Register creates a new user account

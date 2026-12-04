@@ -5,6 +5,7 @@ DROP TABLE IF EXISTS knowledges;
 DROP TABLE IF EXISTS sessions;
 DROP TABLE IF EXISTS messages;
 DROP TABLE IF EXISTS chunks;
+DROP TABLE IF EXISTS kb_user_grants;
 
 CREATE TABLE tenants (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -230,4 +231,19 @@ CREATE TABLE chunk_revisions (
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY idx_chunk_revisions_chunk_revision (chunk_id, revision),
     KEY idx_chunk_revisions_tenant_chunk (tenant_id, chunk_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE kb_user_grants (
+    id VARCHAR(36) PRIMARY KEY,
+    knowledge_base_id VARCHAR(36) NOT NULL,
+    tenant_id BIGINT NOT NULL,
+    user_id VARCHAR(36) NOT NULL,
+    role VARCHAR(16) NOT NULL DEFAULT 'viewer',
+    granted_by_user_id VARCHAR(36) NOT NULL DEFAULT '',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted_at TIMESTAMP NULL DEFAULT NULL,
+    KEY idx_kb_user_grants_kb_user (knowledge_base_id, user_id),
+    KEY idx_kb_user_grants_tenant_user (tenant_id, user_id),
+    KEY idx_kb_user_grants_deleted_at (deleted_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

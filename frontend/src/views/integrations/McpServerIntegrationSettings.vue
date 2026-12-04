@@ -25,6 +25,9 @@
             <div class="channel-card__body">
               <div class="channel-card__header">
                 <h3 class="channel-card__title">{{ ep.name }}</h3>
+                <t-tag v-if="ep.shared" size="small" variant="light" theme="primary">
+                  {{ $t('integrations.mcpserver.sharedBadge') }}
+                </t-tag>
                 <t-tag v-if="!ep.enabled" size="small" variant="light" theme="warning">
                   {{ $t('integrations.mcpserver.disabled') }}
                 </t-tag>
@@ -46,6 +49,7 @@
                 </t-button>
               </t-dropdown>
               <t-popconfirm
+                v-if="!ep.shared"
                 :content="$t('integrations.mcpserver.deleteConfirm')"
                 :confirm-btn="{ content: $t('common.delete'), theme: 'danger' }"
                 :cancel-btn="{ content: $t('common.cancel') }"
@@ -79,7 +83,7 @@
     <SettingDrawer
       v-model:visible="showDrawer"
       class="mcp-endpoint-drawer"
-      :title="editing ? $t('integrations.mcpserver.editTitle') : $t('integrations.mcpserver.createTitle')"
+      :title="drawerTitle"
       :description="drawerStepDescription"
       icon="tools"
       storage-key="setting-drawer:mcp-endpoint"
@@ -97,7 +101,7 @@
         </t-button>
       </template>
 
-      <div class="im-steps">
+      <div v-if="isAdmin" class="im-steps">
         <button
           v-for="(title, i) in stepTitles"
           :key="i"
@@ -116,6 +120,12 @@
 
       <!-- Step 1: configuration -->
       <div v-if="wizardStep === 0" class="im-step-body">
+        <t-alert
+          v-if="editing?.shared"
+          theme="info"
+          :message="$t('integrations.mcpserver.sharedSystemNote')"
+          class="connect-alert"
+        />
         <section class="setting-drawer__section">
           <h4 class="setting-drawer__section-title">{{ $t('integrations.mcpserver.sectionBasic') }}</h4>
           <div class="form-item">
@@ -145,7 +155,9 @@
               :options="kbOptions"
               :placeholder="$t('integrations.mcpserver.kbScopePlaceholder')"
             />
-            <p class="form-desc">{{ $t('integrations.mcpserver.kbScopeHint') }}</p>
+            <p class="form-desc">
+              {{ editing?.shared ? $t('integrations.mcpserver.kbScopeHintShared') : $t('integrations.mcpserver.kbScopeHint') }}
+            </p>
           </div>
         </section>
 
@@ -206,12 +218,18 @@
       <div v-else-if="editing" class="im-step-body">
         <section class="setting-drawer__section">
           <h4 class="setting-drawer__section-title">{{ $t('integrations.mcpserver.sectionConnect') }}</h4>
-          <t-alert v-if="freshToken" theme="warning" :message="$t('integrations.mcpserver.tokenOnce')" class="connect-alert" />
+          <t-alert
+            v-if="editing.shared"
+            theme="info"
+            :message="$t('integrations.mcpserver.sharedConnectAlert')"
+            class="connect-alert"
+          />
+          <t-alert v-else-if="freshToken" theme="warning" :message="$t('integrations.mcpserver.tokenOnce')" class="connect-alert" />
           <p v-else class="form-desc form-desc--block">
             {{ $t('integrations.mcpserver.connectHintExisting', { hint: editing.token_hint }) }}
           </p>
 
-          <div v-if="freshToken" class="form-item">
+          <div v-if="freshToken && !editing.shared" class="form-item">
             <label class="form-label">{{ $t('integrations.mcpserver.tokenLabel') }}</label>
             <div class="code-toolbar">
               <pre class="code-toolbar__code">{{ freshToken }}</pre>
@@ -222,7 +240,9 @@
           </div>
 
           <div class="form-item">
-            <label class="form-label">{{ $t('integrations.mcpserver.urlLabel') }}</label>
+            <label class="form-label">
+              {{ editing.shared ? $t('integrations.mcpserver.sharedUrlLabel') : $t('integrations.mcpserver.urlLabel') }}
+            </label>
             <div class="code-toolbar">
               <pre class="code-toolbar__code">{{ endpointUrl(editing) }}</pre>
               <t-button class="code-toolbar__copy" size="small" variant="text" shape="square" :title="$t('common.copy')" @click="copyText(endpointUrl(editing))">
@@ -233,10 +253,11 @@
 
           <div class="form-item">
             <label class="form-label">{{ $t('integrations.mcpserver.snippetsLabel') }}</label>
-            <p v-if="!freshToken" class="form-desc form-desc--block">{{ $t('integrations.mcpserver.connectPlaceholderHint') }}</p>
+            <p v-if="editing.shared" class="form-desc form-desc--block">{{ $t('integrations.mcpserver.sharedSnippetHint') }}</p>
+            <p v-else-if="!freshToken" class="form-desc form-desc--block">{{ $t('integrations.mcpserver.connectPlaceholderHint') }}</p>
             <t-tabs v-model="snippetTab" size="medium" class="snippet-tabs">
               <t-tab-panel v-for="snippet in connectSnippets" :key="snippet.key" :value="snippet.key" :label="$t(`integrations.mcpserver.snippet.${snippet.key}Title`)">
-                <p class="form-desc form-desc--block">{{ $t(`integrations.mcpserver.snippet.${snippet.key}Desc`) }}</p>
+                <p v-if="!editing.shared" class="form-desc form-desc--block">{{ $t(`integrations.mcpserver.snippet.${snippet.key}Desc`) }}</p>
                 <div class="code-toolbar">
                   <pre class="code-toolbar__code">{{ snippet.text }}</pre>
                   <t-button class="code-toolbar__copy" size="small" variant="text" shape="square" :title="$t('common.copy')" @click="copyText(snippet.text)">
@@ -277,6 +298,9 @@ import {
 import {
   buildClaudeCodeCommand,
   buildHttpClientSnippet,
+  buildSharedClaudeCodeCommand,
+  buildSharedHttpClientSnippet,
+  buildSharedVsCodeClientSnippet,
   buildVsCodeClientSnippet,
   buildMcpEndpointUrl,
   groupTools,
@@ -321,6 +345,14 @@ const drawerStepDescription = computed(() => {
     ? t('integrations.mcpserver.tokenDialogTitle')
     : t('integrations.mcpserver.connectDialogTitle')
 })
+const drawerTitle = computed(() => {
+  if (!editing.value) return t('integrations.mcpserver.createTitle')
+  // Members only get the read-only connection view; calling it "Edit" would
+  // suggest they can change the configuration.
+  return isAdmin.value
+    ? t('integrations.mcpserver.editTitle')
+    : t('integrations.mcpserver.sectionConnect')
+})
 const drawerConfirmText = computed(() => {
   if (wizardStep.value > 0) return t('common.finish')
   return editing.value ? t('common.save') : t('integrations.mcpserver.create')
@@ -350,6 +382,15 @@ const connectSnippets = computed(() => {
   const ep = editing.value
   if (!ep) return []
   const url = endpointUrl(ep)
+  // Shared endpoints carry no token: every caller supplies its own Orion API
+  // key, sent as a standard Authorization bearer header.
+  if (ep.shared) {
+    return [
+      { key: 'http', text: buildSharedHttpClientSnippet(ep.name, url, ep.id) },
+      { key: 'vscode', text: buildSharedVsCodeClientSnippet(ep.name, url, ep.id) },
+      { key: 'claudeCode', text: buildSharedClaudeCodeCommand(ep.name, url, ep.id) },
+    ]
+  }
   // STDIO bridge is intentionally not offered: this deployment only publishes
   // native Streamable HTTP endpoints, so the picker stops at the three
   // HTTP/Bearer variants below.
@@ -361,11 +402,15 @@ const connectSnippets = computed(() => {
 })
 
 function endpointUrl(ep: McpEndpoint): string {
+  // Shared rows are served at /mcp for every caller: the workspace comes from
+  // the Orion credential, so the URL never carries a tenant id.
   return buildMcpEndpointUrl(apiBaseUrlDisplay.value, ep.path)
 }
 
 function scopeLabel(ep: McpEndpoint): string {
-  if (!ep.knowledge_base_ids?.length) return t('integrations.mcpserver.scopeAll')
+  if (!ep.knowledge_base_ids?.length) {
+    return ep.shared ? t('integrations.mcpserver.scopeAllShared') : t('integrations.mcpserver.scopeAll')
+  }
   return t('integrations.mcpserver.scopeCount', { count: ep.knowledge_base_ids.length })
 }
 
@@ -447,18 +492,22 @@ function openCreate() {
 }
 
 function openEdit(ep: McpEndpoint, step: 0 | 1 = 0, token = '') {
+  // Non-admins may only read the connection details: forcing the connection
+  // step keeps them out of the configuration form entirely.
+  const target: 0 | 1 = isAdmin.value ? step : 1
   editing.value = ep
   freshToken.value = token
-  wizardStep.value = step
+  wizardStep.value = target
   snippetTab.value = 'http'
   resetForm(ep)
   showDrawer.value = true
-  if (step === 0) void loadOptions()
+  if (target === 0) void loadOptions()
 }
 
 function goToWizardStep(step: number) {
   if (step < 0 || step >= stepTitles.value.length) return
   if (step > 0 && !editing.value) return
+  if (step === 0 && !isAdmin.value) return
   if (step === 0 && wizardStep.value !== 0) void loadOptions()
   wizardStep.value = step
 }
@@ -503,8 +552,10 @@ async function saveForm() {
     if (editing.value) {
       await updateMcpEndpoint(editing.value.id, payload)
       MessagePlugin.success(t('integrations.mcpserver.updated'))
-      showDrawer.value = false
       await load()
+      // The update never returns a token: the shared row is provisioned by
+      // the system and a normal row keeps its existing token.
+      showDrawer.value = false
     } else {
       // The backend cannot rebuild the externally visible base (the gateway
       // strips the sub-path), so hand it the same base the snippets display.
@@ -526,6 +577,12 @@ async function saveForm() {
 }
 
 async function removeEndpoint(ep: McpEndpoint) {
+  // The shared row is system-provisioned: deleting it would also drop the
+  // surface used by every member until the next reconcile.
+  if (ep.shared) {
+    notifySharedUndeletable()
+    return
+  }
   try {
     await deleteMcpEndpoint(ep.id)
     MessagePlugin.success(t('integrations.mcpserver.deleted'))
@@ -533,6 +590,10 @@ async function removeEndpoint(ep: McpEndpoint) {
   } catch (err: any) {
     MessagePlugin.error(err?.message || t('integrations.mcpserver.deleteFailed'))
   }
+}
+
+function notifySharedUndeletable() {
+  MessagePlugin.warning(t('integrations.mcpserver.sharedDeleteBlocked'))
 }
 
 async function rotateToken(ep: McpEndpoint) {
@@ -557,11 +618,14 @@ async function toggleEnabled(ep: McpEndpoint) {
 }
 
 function menuOptions(ep: McpEndpoint) {
-  return [
+  const options = [
     { content: t('integrations.mcpserver.menuConnect'), value: 'connect' },
     { content: ep.enabled ? t('integrations.mcpserver.menuDisable') : t('integrations.mcpserver.menuEnable'), value: 'toggle' },
-    { content: t('integrations.mcpserver.menuRotate'), value: 'rotate' },
   ]
+  // Shared endpoints have no token to rotate; the entry is hidden instead of
+  // letting the call fail with a 400.
+  if (!ep.shared) options.push({ content: t('integrations.mcpserver.menuRotate'), value: 'rotate' })
+  return options
 }
 
 function handleMenuClick(option: { value?: string | number }, ep: McpEndpoint) {

@@ -54,6 +54,9 @@ type mcpEndpointRequest struct {
 	Tools              *[]string `json:"tools"`
 	DefaultAgentID     *string   `json:"default_agent_id"`
 	RateLimitPerMinute *int      `json:"rate_limit_per_minute"`
+	// Shared marks the tenant-wide /mcp surface. It requires
+	// Orion SSO and is accepted only from a workspace administrator session.
+	Shared *bool `json:"shared"`
 	// PublicBaseURL is the externally visible base the caller reached this
 	// deployment on (e.g. "http://host:9298/lolr-kb"), used only to compose
 	// the MCP URL pushed to Orion. Optional: without it the push is skipped.
@@ -125,10 +128,12 @@ func (h *MCPEndpointHandler) CreateMCPEndpoint(c *gin.Context) {
 	if req.RateLimitPerMinute != nil {
 		rate = *req.RateLimitPerMinute
 	}
+	shared := req.Shared != nil && *req.Shared
 	ep, token, err := h.svc.Create(c.Request.Context(), tenantID, &types.MCPEndpoint{
 		Name:               stringValue(req.Name),
 		Description:        stringValue(req.Description),
 		Enabled:            enabled,
+		Shared:             shared,
 		KnowledgeBaseIDs:   types.StringArray(kbIDs),
 		Tools:              types.StringArray(tools),
 		DefaultAgentID:     stringValue(req.DefaultAgentID),
@@ -138,9 +143,14 @@ func (h *MCPEndpointHandler) CreateMCPEndpoint(c *gin.Context) {
 		writeMCPEndpointMgmtError(c, err)
 		return
 	}
-	// Best-effort background registration in Orion's MCP list. It must not
-	// delay or fail the create response.
-	h.pushMCPToOrion(tenantID, ep, token, stringValue(req.PublicBaseURL))
+	// Shared endpoints are served at /mcp and authenticate with
+	// each user's Orion NS-SK, so there is nothing to register in Orion's
+	// token-based MCP list.
+	if !ep.Shared {
+		// Best-effort background registration in Orion's MCP list. It must not
+		// delay or fail the create response.
+		h.pushMCPToOrion(tenantID, ep, token, stringValue(req.PublicBaseURL))
+	}
 	c.JSON(http.StatusCreated, gin.H{"success": true, "data": mcpEndpointResponse(ep, token)})
 }
 
@@ -219,11 +229,15 @@ func (h *MCPEndpointHandler) UpdateMCPEndpoint(c *gin.Context) {
 		Tools:              req.Tools,
 		DefaultAgentID:     req.DefaultAgentID,
 		RateLimitPerMinute: req.RateLimitPerMinute,
+		Shared:             req.Shared,
 	})
 	if err != nil {
 		writeMCPEndpointMgmtError(c, err)
 		return
 	}
+	// The update never mints a token: the shared row is provisioned by the
+	// system and cannot be converted, and a normal row keeps the token it
+	// already has. Rotating is an explicit, separate action.
 	c.JSON(http.StatusOK, gin.H{"success": true, "data": mcpEndpointResponse(ep, "")})
 }
 
@@ -271,22 +285,33 @@ func (h *MCPEndpointHandler) RotateMCPEndpointToken(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"success": true, "data": mcpEndpointResponse(ep, token)})
 }
 
-// MCPEndpointPath is the public path prefix the MCP server is mounted on.
-const MCPEndpointPath = "/mcp/"
+const (
+	// MCPEndpointPath is the public path prefix the per-endpoint MCP server is
+	// mounted on.
+	MCPEndpointPath = "/mcp/"
+	// MCPSharedEndpointPath is the tenant-wide shared surface. It carries no
+	// tenant id: the Orion credential identifies the workspace.
+	MCPSharedEndpointPath = "/mcp"
+)
 
 func mcpEndpointResponse(ep *types.MCPEndpoint, token string) gin.H {
+	path := MCPEndpointPath + ep.ID
+	if ep.Shared {
+		path = MCPSharedEndpointPath
+	}
 	row := gin.H{
 		"id":                    ep.ID,
 		"tenant_id":             ep.TenantID,
 		"name":                  ep.Name,
 		"description":           ep.Description,
 		"enabled":               ep.Enabled,
+		"shared":                ep.Shared,
 		"token_hint":            ep.TokenHint,
 		"knowledge_base_ids":    []string(ep.KnowledgeBaseIDs),
 		"tools":                 []string(ep.Tools),
 		"default_agent_id":      ep.DefaultAgentID,
 		"rate_limit_per_minute": ep.RateLimitPerMinute,
-		"path":                  MCPEndpointPath + ep.ID,
+		"path":                  path,
 		"last_used_at":          ep.LastUsedAt,
 		"created_at":            ep.CreatedAt,
 		"updated_at":            ep.UpdatedAt,
@@ -311,6 +336,12 @@ func writeMCPEndpointMgmtError(c *gin.Context, err error) {
 			case apperrors.ErrBadRequest, apperrors.ErrValidation:
 				c.JSON(http.StatusBadRequest, gin.H{"error": appErr.Message})
 				return
+			case apperrors.ErrConflict:
+				c.JSON(http.StatusConflict, gin.H{"error": appErr.Message})
+				return
+			case apperrors.ErrForbidden:
+				c.JSON(http.StatusForbidden, gin.H{"error": appErr.Message})
+				return
 			}
 		}
 		logger.Error(c.Request.Context(), "mcp endpoint management failed", err)
@@ -334,7 +365,7 @@ func (h *MCPEndpointHandler) pushMCPToOrion(
 	tenantID uint64, ep *types.MCPEndpoint, token, publicBaseURL string,
 ) {
 	logCtx := context.Background()
-	if h == nil || ep == nil {
+	if h == nil || ep == nil || ep.Shared {
 		return
 	}
 	if h.cfg == nil || h.credentials == nil || h.userService == nil {

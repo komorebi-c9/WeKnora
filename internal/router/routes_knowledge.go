@@ -233,6 +233,13 @@ func RegisterKnowledgeBaseRoutes(r *gin.RouterGroup, handler *handler.KnowledgeB
 		kb.GET("", g.Viewer(), handler.ListKnowledgeBases)
 		// 获取知识库详情 — Viewer+ 且对 KB 有 read 权限
 		kb.GET("/:id", g.Viewer(), g.KBAccessRead("id"), handler.GetKnowledgeBase)
+		// 同租户按用户授权：组织分享能力不受影响，这里只管理 KB 级 ACL。
+		// 管理接口仅 full-access API key 可达，scoped key 保持默认拒绝。
+		kbUserGrants := g.apiKeyGroup(kbgrp, apiKeyFullAccess())
+		kbUserGrants.GET("/:id/user-grants", g.OwnedKBOrAdmin(), handler.ListKBUserGrants)
+		kbUserGrants.POST("/:id/user-grants", g.OwnedKBOrAdmin(), handler.CreateKBUserGrant)
+		kbUserGrants.PUT("/:id/user-grants/:grant_id", g.OwnedKBOrAdmin(), handler.UpdateKBUserGrant)
+		kbUserGrants.DELETE("/:id/user-grants/:grant_id", g.OwnedKBOrAdmin(), handler.DeleteKBUserGrant)
 		// 更新/删除知识库 — 两层正交鉴权，缺一不可：
 		//   OwnedKBOrAdmin  管「租户内」归属：非创建者的 Contributor 改不了
 		//                   同事的 KB（跨租户 KB 在此走 lookup=NotFound → 交给

@@ -5,7 +5,7 @@ import test from 'node:test'
 import { INTEGRATION_PREVIEW_ITEMS } from './integrations'
 import { integrationSectionKey } from './settingsRoute'
 import { HIDDEN_SETTINGS_NAV_KEYS, SETTINGS_NAV_GROUP_KEYS } from './settingsAccess'
-import { HIDDEN_SIDEBAR_ITEM_KEYS, HIDDEN_SIDEBAR_ITEMS, HIDDEN_PARSER_ENGINE_NAMES } from './uiVisibility'
+import { HIDDEN_SIDEBAR_ITEM_KEYS, HIDDEN_SIDEBAR_ITEMS, HIDDEN_PARSER_ENGINE_NAMES, HIDDEN_KB_INFO_ROWS } from './uiVisibility'
 
 const settingsSource = readFileSync(
   new URL('../views/settings/Settings.vue', import.meta.url),
@@ -14,6 +14,11 @@ const settingsSource = readFileSync(
 
 const parserEngineSettingsSource = readFileSync(
   new URL('../views/settings/ParserEngineSettings.vue', import.meta.url),
+  'utf8',
+)
+
+const kbInfoPopoverSource = readFileSync(
+  new URL('../components/KBInfoPopover.vue', import.meta.url),
   'utf8',
 )
 
@@ -92,5 +97,15 @@ test('hidden parser engine names are real engines and are filtered in the view',
     parserEngineSettingsSource,
     /filter\(\s*e\s*=>\s*!HIDDEN_PARSER_ENGINE_NAMES\.has\(e\.Name\)\s*\)/,
     '解析引擎列表未按 HIDDEN_PARSER_ENGINE_NAMES 过滤',
+  )
+})
+
+test('hidden KB info rows are wired in the info card', () => {
+  assert.deepEqual([...HIDDEN_KB_INFO_ROWS], ['source'])
+  // 只声明不接线等于没隐藏：确认来源行确实按开关收起。
+  assert.match(
+    kbInfoPopoverSource,
+    /v-else-if="showSourceRow && effectiveKBPermission"/,
+    '知识库信息卡的来源行未按 HIDDEN_KB_INFO_ROWS 过滤',
   )
 })

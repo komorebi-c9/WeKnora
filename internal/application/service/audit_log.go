@@ -27,11 +27,29 @@ import (
 type auditLogService struct {
 	repo interfaces.AuditLogRepository
 	now  func() time.Time
+	// orion mirrors knowledge-base lifecycle events to the Orion platform.
+	// Optional: nil when the deployment is not wired to Orion.
+	orion *OrionAuditService
 }
 
-// NewAuditLogService constructs the production service.
-func NewAuditLogService(repo interfaces.AuditLogRepository) interfaces.AuditLogService {
-	return &auditLogService{repo: repo, now: time.Now}
+// NewAuditLogService constructs the production service. orionAudit may be nil,
+// in which case knowledge-base events are only stored locally.
+func NewAuditLogService(
+	repo interfaces.AuditLogRepository,
+	orionAudit *OrionAuditService,
+) interfaces.AuditLogService {
+	return &auditLogService{repo: repo, now: time.Now, orion: orionAudit}
+}
+
+// PublishKnowledgeAudit implements interfaces.OrionAuditPublisher. It is a
+// no-op when the service was built without an Orion sink.
+func (s *auditLogService) PublishKnowledgeAudit(
+	ctx context.Context, action types.AuditAction, targetName string,
+) {
+	if s == nil || s.orion == nil {
+		return
+	}
+	s.orion.PublishKnowledgeAudit(ctx, action, targetName)
 }
 
 // denyDedupWindow caps how often LogDenied will write a durable row

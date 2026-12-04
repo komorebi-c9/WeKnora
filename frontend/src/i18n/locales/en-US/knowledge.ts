@@ -714,6 +714,7 @@ export default {
     create: 'Create Knowledge Base',
     subtitle: 'Manage and organize your knowledge bases, supporting document-based and FAQ-based knowledge bases',
     sharedToOrgs: 'Shared to {count} space(s)',
+    sharedToMembers: 'Shared with {count} member(s)',
     uninitializedBanner: 'Some knowledge bases are not initialized. Configure model information in settings before adding documents.',
     empty: {
       title: 'No knowledge bases yet',
@@ -1299,7 +1300,29 @@ export default {
       addShare: 'Share',
       unshareConfirm: 'Are you sure you want to unshare from "{name}"?',
       tip1: 'After sharing, space members will access this knowledge base based on the assigned permissions',
-      tip2: 'Editable permission allows members to modify content; Read-only permission only allows retrieval and Q&A'
+      tip2: 'Editable permission allows members to modify content; Read-only permission only allows retrieval and Q&A',
+      user: {
+        title: 'Shared members',
+        description: 'Choose users in this workspace who can access this knowledge base, without creating a shared space.',
+        hintTitle: 'About member grants',
+        tip1: 'Granted users will see this knowledge base directly in their list.',
+        tip2: 'Owners have the same management rights as the creator; editors can modify content; viewers can only search and chat.',
+        sharedTo: 'Granted users',
+        searchPlaceholder: 'Search members',
+        addShare: 'Grant access',
+        selectUser: 'Select a member',
+        permissionReadonly: 'View only',
+        permissionEditable: 'Can edit',
+        permissionOwner: 'Owner',
+        noGrants: 'No other users have been granted access',
+        grantedBy: 'Granted by',
+        revokeConfirm: 'Revoke access for "{name}"?',
+        revokeSuccess: 'Access revoked',
+        revokeFailed: 'Failed to revoke access',
+        shareSuccess: 'Access granted',
+        shareFailed: 'Failed to grant access',
+        columns: { member: 'Member' }
+      }
     },
     messages: {
       loadModelsFailed: 'Failed to load model list',

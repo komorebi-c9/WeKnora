@@ -136,11 +136,12 @@ type rbacGuards struct {
 	// agent). Captured here so route lines can reference g.KBAccess()
 	// without having to plumb the services through every Register*
 	// function.
-	kbService         middleware.KBLookup
-	knowledgeService  middleware.KnowledgeLookup
-	chunkService      middleware.ChunkLookup
-	kbShareService    interfaces.KBShareService
-	agentShareService interfaces.AgentShareService
+	kbService          middleware.KBLookup
+	knowledgeService   middleware.KnowledgeLookup
+	chunkService       middleware.ChunkLookup
+	kbShareService     interfaces.KBShareService
+	kbUserGrantService interfaces.KBUserGrantService
+	agentShareService  interfaces.AgentShareService
 
 	// apiKeyAuthorizer is the single source of truth for which routes an
 	// X-API-Key principal may call. Routes opt in via the apiKeyGroup
@@ -162,6 +163,7 @@ func newRBACGuards(
 	knowledgeService interfaces.KnowledgeService,
 	chunkService interfaces.ChunkService,
 	kbShareService interfaces.KBShareService,
+	kbUserGrantService interfaces.KBUserGrantService,
 	agentShareService interfaces.AgentShareService,
 ) *rbacGuards {
 	g := &rbacGuards{cfg: cfg, apiKeyAuthorizer: middleware.NewAPIKeyRouteAuthorizer()}
@@ -186,6 +188,7 @@ func newRBACGuards(
 	g.knowledgeService = knowledgeService
 	g.chunkService = chunkService
 	g.kbShareService = kbShareService
+	g.kbUserGrantService = kbUserGrantService
 	g.agentShareService = agentShareService
 	return g
 }
@@ -447,7 +450,9 @@ func (g *rbacGuards) SystemAdmin() gin.HandlerFunc {
 // creator may proceed; otherwise Admin+ is required. Contributors who
 // did not create the KB get 403 (when enforcement is on).
 func (g *rbacGuards) OwnedKBOrAdmin() gin.HandlerFunc {
-	return middleware.RequireOwnershipOrRole(types.TenantRoleAdmin, g.kbCreator, g.cfg)
+	return middleware.RequireKBOwnerOrRole(
+		middleware.KBIDFromParam("id"), g.kbCreator, g.cfg, g.kbUserGrantService,
+	)
 }
 
 // OwnedKBOrAdminFromKbIDParam is the same matrix as OwnedKBOrAdmin but
@@ -456,7 +461,9 @@ func (g *rbacGuards) OwnedKBOrAdmin() gin.HandlerFunc {
 // engine, materialising indexes — are at least as sensitive as
 // updating the KB itself, so they share the "creator OR Admin+" rule.
 func (g *rbacGuards) OwnedKBOrAdminFromKbIDParam() gin.HandlerFunc {
-	return middleware.RequireOwnershipOrRole(types.TenantRoleAdmin, g.kbCreatorFromKbIDParam, g.cfg)
+	return middleware.RequireKBOwnerOrRole(
+		middleware.KBIDFromParam("kbId"), g.kbCreatorFromKbIDParam, g.cfg, g.kbUserGrantService,
+	)
 }
 
 // OwnedAgentOrAdmin: same shape as OwnedKBOrAdmin but for CustomAgent.
@@ -471,7 +478,10 @@ func (g *rbacGuards) OwnedAgentOrAdmin() gin.HandlerFunc {
 // walks it back to the owning KB's CreatorID. Same "creator OR Admin+"
 // rule as OwnedKBOrAdmin, just one chain hop deeper. PR 5 (#1303).
 func (g *rbacGuards) OwnedKnowledgeKBOrAdmin() gin.HandlerFunc {
-	return middleware.RequireOwnershipOrRole(types.TenantRoleAdmin, g.knowledgeKBCreator, g.cfg)
+	return middleware.RequireKBOwnerOrRole(
+		middleware.KBIDFromKnowledgeIDParam("id", g.knowledgeService),
+		g.knowledgeKBCreator, g.cfg, g.kbUserGrantService,
+	)
 }
 
 // OwnedChunkKBOrAdmin: chunk mutations addressed via :knowledge_id.
@@ -482,7 +492,10 @@ func (g *rbacGuards) OwnedKnowledgeKBOrAdmin() gin.HandlerFunc {
 // see OwnedChunkKBOrAdminFromChunkID below: same matrix, walks one
 // extra hop (chunk_id -> knowledge_id) before reusing this chain.
 func (g *rbacGuards) OwnedChunkKBOrAdmin() gin.HandlerFunc {
-	return middleware.RequireOwnershipOrRole(types.TenantRoleAdmin, g.chunkKBCreator, g.cfg)
+	return middleware.RequireKBOwnerOrRole(
+		middleware.KBIDFromKnowledgeIDParam("knowledge_id", g.knowledgeService),
+		g.chunkKBCreator, g.cfg, g.kbUserGrantService,
+	)
 }
 
 // OwnedChunkKBOrAdminFromChunkID: chunk mutations addressed via :id
@@ -492,14 +505,19 @@ func (g *rbacGuards) OwnedChunkKBOrAdmin() gin.HandlerFunc {
 // flat Contributor because the chunk-id -> knowledge-id -> kb chain
 // wasn't wired; that's now plumbed through KBCreatorLookupFromChunkIDParam.
 func (g *rbacGuards) OwnedChunkKBOrAdminFromChunkID() gin.HandlerFunc {
-	return middleware.RequireOwnershipOrRole(types.TenantRoleAdmin, g.chunkKBCreatorFromID, g.cfg)
+	return middleware.RequireKBOwnerOrRole(
+		middleware.KBIDFromChunkIDParam("id", g.chunkService),
+		g.chunkKBCreatorFromID, g.cfg, g.kbUserGrantService,
+	)
 }
 
 // OwnedWikiKBOrAdmin: wiki page CRUD and maintenance ops. Wiki routes
 // use :kb_id directly so the lookup is a single hop into the KB
 // service — no knowledge chain. Same matrix as OwnedKBOrAdmin.
 func (g *rbacGuards) OwnedWikiKBOrAdmin() gin.HandlerFunc {
-	return middleware.RequireOwnershipOrRole(types.TenantRoleAdmin, g.wikiKBCreator, g.cfg)
+	return middleware.RequireKBOwnerOrRole(
+		middleware.KBIDFromParam("kb_id"), g.wikiKBCreator, g.cfg, g.kbUserGrantService,
+	)
 }
 
 // Tenant-access guards. Distinct from the role guards above: these

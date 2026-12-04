@@ -12,7 +12,9 @@ import (
 	"unicode/utf8"
 
 	"github.com/Tencent/WeKnora/internal/application/access"
+	"github.com/Tencent/WeKnora/internal/config"
 	apperrors "github.com/Tencent/WeKnora/internal/errors"
+	"github.com/Tencent/WeKnora/internal/logger"
 	"github.com/Tencent/WeKnora/internal/types"
 	"github.com/Tencent/WeKnora/internal/types/interfaces"
 )
@@ -35,6 +37,11 @@ const (
 	mcpEndpointTokenHintLen  = 12
 	mcpEndpointMaxNameLen    = 255
 	mcpEndpointMaxRatePerMin = 6000
+
+	// defaultSharedMCPEndpointName / Description label the row the system
+	// provisions for every workspace. Both stay editable afterwards.
+	defaultSharedMCPEndpointName        = "Shared MCP"
+	defaultSharedMCPEndpointDescription = "Workspace-wide MCP endpoint for every member, authenticated with each caller's own Orion credentials."
 )
 
 type mcpEndpointService struct {
@@ -42,6 +49,7 @@ type mcpEndpointService struct {
 	kbService      interfaces.KnowledgeBaseService
 	kbShareService interfaces.KBShareService
 	agentService   interfaces.CustomAgentService
+	cfg            *config.Config
 }
 
 // NewMCPEndpointService creates the workspace MCP endpoint service.
@@ -50,12 +58,14 @@ func NewMCPEndpointService(
 	kbService interfaces.KnowledgeBaseService,
 	kbShareService interfaces.KBShareService,
 	agentService interfaces.CustomAgentService,
+	cfg *config.Config,
 ) interfaces.MCPEndpointService {
 	return &mcpEndpointService{
 		repo:           repo,
 		kbService:      kbService,
 		kbShareService: kbShareService,
 		agentService:   agentService,
+		cfg:            cfg,
 	}
 }
 
@@ -117,21 +127,37 @@ func (s *mcpEndpointService) Create(
 	if err != nil {
 		return nil, "", err
 	}
-	token, err := generateMCPEndpointToken()
-	if err != nil {
-		return nil, "", err
+	if ep.Shared {
+		if err := s.requireSharedCreationAllowed(ctx, tenantID); err != nil {
+			return nil, "", err
+		}
+	}
+	// A shared endpoint is a configuration carrier for the Orion NS-SK
+	// surface: it deliberately has no bearer token, so the endpoint token
+	// path can never bypass per-user authorization.
+	token := ""
+	if !ep.Shared {
+		token, err = generateMCPEndpointToken()
+		if err != nil {
+			return nil, "", err
+		}
 	}
 	row := &types.MCPEndpoint{
 		TenantID:           tenantID,
 		Name:               name,
 		Description:        strings.TrimSpace(ep.Description),
 		Enabled:            ep.Enabled,
+		Shared:             ep.Shared,
 		TokenHash:          HashMCPEndpointToken(token),
 		TokenHint:          mcpEndpointTokenHint(token),
 		KnowledgeBaseIDs:   types.StringArray(kbIDs),
 		Tools:              types.StringArray(tools),
 		DefaultAgentID:     agentID,
 		RateLimitPerMinute: rate,
+	}
+	if ep.Shared {
+		row.TokenHash = ""
+		row.TokenHint = ""
 	}
 	if err := requireKeyCoversEndpoint(ctx, row); err != nil {
 		return nil, "", err
@@ -147,7 +173,25 @@ func (s *mcpEndpointService) Get(ctx context.Context, tenantID uint64, id string
 }
 
 func (s *mcpEndpointService) List(ctx context.Context, tenantID uint64) ([]*types.MCPEndpoint, error) {
-	return s.repo.ListByTenant(ctx, tenantID)
+	rows, err := s.repo.ListByTenant(ctx, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	if !s.sharedProvisioningEnabled() || findSharedMCPEndpoint(rows) != nil {
+		return rows, nil
+	}
+	// A workspace created after startup may not have been backfilled yet.
+	// Provision on first visit so the built-in card is always present.
+	created, err := s.ensureSharedRow(ctx, tenantID)
+	if err != nil {
+		// Listing must not fail because provisioning did.
+		logger.Warnf(ctx, "[mcp] failed to provision the shared endpoint for tenant %d: %v", tenantID, err)
+		return rows, nil
+	}
+	if created == nil {
+		return rows, nil
+	}
+	return append([]*types.MCPEndpoint{created}, rows...), nil
 }
 
 func (s *mcpEndpointService) Update(
@@ -201,6 +245,13 @@ func (s *mcpEndpointService) Update(
 		}
 		ep.RateLimitPerMinute = rate
 	}
+	if upd.Shared != nil && *upd.Shared != ep.Shared {
+		// The shared row is provisioned by the system; converting it either way
+		// would leave the workspace with a hand-made surface (or none at all)
+		// until the next reconcile.
+		return nil, apperrors.NewBadRequestError(
+			"the shared MCP endpoint is provisioned automatically and cannot be converted")
+	}
 	if err := requireKeyCoversEndpoint(ctx, ep); err != nil {
 		return nil, err
 	}
@@ -211,8 +262,13 @@ func (s *mcpEndpointService) Update(
 }
 
 func (s *mcpEndpointService) Delete(ctx context.Context, tenantID uint64, id string) error {
-	if _, err := s.getOwned(ctx, tenantID, id); err != nil {
+	ep, err := s.getOwned(ctx, tenantID, id)
+	if err != nil {
 		return err
+	}
+	if ep.Shared {
+		return apperrors.NewBadRequestError(
+			"the shared MCP endpoint is provisioned automatically; disable it instead of deleting it")
 	}
 	return s.repo.Delete(ctx, tenantID, id)
 }
@@ -223,6 +279,10 @@ func (s *mcpEndpointService) RotateToken(
 	ep, err := s.getOwned(ctx, tenantID, id)
 	if err != nil {
 		return nil, "", err
+	}
+	if ep.Shared {
+		return nil, "", apperrors.NewBadRequestError(
+			"shared MCP endpoints authenticate with Orion NS-SK and have no token to rotate")
 	}
 	if err := requireKeyCoversEndpoint(ctx, ep); err != nil {
 		return nil, "", err
@@ -290,10 +350,151 @@ func (s *mcpEndpointService) Authenticate(
 	if ep == nil || subtle.ConstantTimeCompare([]byte(ep.ID), []byte(endpointID)) != 1 {
 		return nil, ErrMCPEndpointTokenInvalid
 	}
+	// The shared surface is authenticated per Orion user, never by an
+	// endpoint token. Rejecting shared rows here keeps /mcp/{uuid} from
+	// becoming a back door around per-user knowledge-base authorization.
+	if ep.Shared {
+		return nil, ErrMCPEndpointTokenInvalid
+	}
 	if !ep.Enabled {
 		return nil, ErrMCPEndpointDisabled
 	}
 	return ep, nil
+}
+
+// GetShared returns the tenant's enabled shared endpoint. The service resolves
+// (and, on first use, provisions) the row; whether the shared surface is
+// usable at all is decided by the Orion-aware middleware (Orion SSO must be
+// enabled). A row that exists but is disabled is the administrator's kill
+// switch and is never re-created behind their back.
+func (s *mcpEndpointService) GetShared(
+	ctx context.Context, tenantID uint64,
+) (*types.MCPEndpoint, error) {
+	rows, err := s.repo.ListByTenant(ctx, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	if ep := findSharedMCPEndpoint(rows); ep != nil {
+		if ep.Enabled {
+			return ep, nil
+		}
+		return nil, ErrMCPEndpointNotFound
+	}
+	if !s.sharedProvisioningEnabled() {
+		return nil, ErrMCPEndpointNotFound
+	}
+	created, err := s.ensureSharedRow(ctx, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	if created != nil && created.Enabled {
+		return created, nil
+	}
+	return nil, ErrMCPEndpointNotFound
+}
+
+// EnsureShared creates the tenant's system-provisioned shared endpoint when it
+// is missing and returns the row that is now in place. It never modifies an
+// existing row (a disabled shared endpoint stays disabled).
+func (s *mcpEndpointService) EnsureShared(
+	ctx context.Context, tenantID uint64,
+) (*types.MCPEndpoint, error) {
+	if tenantID == 0 || !s.sharedProvisioningEnabled() {
+		return nil, nil
+	}
+	rows, err := s.repo.ListByTenant(ctx, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	if ep := findSharedMCPEndpoint(rows); ep != nil {
+		return ep, nil
+	}
+	return s.ensureSharedRow(ctx, tenantID)
+}
+
+// sharedProvisioningEnabled reports whether the shared surface can work at all
+// on this deployment. Without Orion SSO every caller would be rejected, so
+// provisioning a row would only put a broken card in the settings page.
+func (s *mcpEndpointService) sharedProvisioningEnabled() bool {
+	return s.cfg != nil && s.cfg.OrionAuth.IsEnabled()
+}
+
+// ensureSharedRow inserts the default shared row. The caller has already
+// checked that the tenant has none. A concurrent insert (another replica) is
+// resolved by re-reading the tenant instead of surfacing a unique-key error.
+func (s *mcpEndpointService) ensureSharedRow(
+	ctx context.Context, tenantID uint64,
+) (*types.MCPEndpoint, error) {
+	row := &types.MCPEndpoint{
+		TenantID:           tenantID,
+		Name:               defaultSharedMCPEndpointName,
+		Description:        defaultSharedMCPEndpointDescription,
+		Enabled:            true,
+		Shared:             true,
+		KnowledgeBaseIDs:   types.StringArray{},
+		Tools:              types.StringArray(defaultSharedMCPEndpointTools()),
+		RateLimitPerMinute: types.DefaultMCPEndpointRateLimitPerMinute,
+	}
+	if err := s.repo.Create(ctx, row); err != nil {
+		if rows, listErr := s.repo.ListByTenant(ctx, tenantID); listErr == nil {
+			if existing := findSharedMCPEndpoint(rows); existing != nil {
+				return existing, nil
+			}
+		}
+		return nil, err
+	}
+	logger.Infof(ctx, "[mcp] provisioned the shared MCP endpoint %s for tenant %d", row.ID, tenantID)
+	return row, nil
+}
+
+// findSharedMCPEndpoint returns the tenant's shared row, enabled or not.
+func findSharedMCPEndpoint(rows []*types.MCPEndpoint) *types.MCPEndpoint {
+	for _, ep := range rows {
+		if ep != nil && ep.Shared {
+			return ep
+		}
+	}
+	return nil
+}
+
+// defaultSharedMCPEndpointTools is the read-only default minus `ask`: this
+// deployment's settings picker does not publish that tool, so enabling it here
+// would be silently dropped the first time an administrator saved the row.
+func defaultSharedMCPEndpointTools() []string {
+	defaults := types.DefaultMCPEndpointTools()
+	tools := make([]string, 0, len(defaults))
+	for _, name := range defaults {
+		if name == types.MCPEndpointToolAsk {
+			continue
+		}
+		tools = append(tools, name)
+	}
+	return tools
+}
+
+// requireSharedCreationAllowed enforces the shared-endpoint rules: Orion SSO
+// must be configured, the caller must be a human workspace administrator
+// (API-key principals are rejected), and a tenant may have only one shared
+// endpoint.
+func (s *mcpEndpointService) requireSharedCreationAllowed(
+	ctx context.Context, tenantID uint64,
+) error {
+	if s.cfg == nil || !s.cfg.OrionAuth.IsEnabled() {
+		return apperrors.NewBadRequestError("shared MCP endpoints require Orion SSO to be enabled")
+	}
+	if _, ok := types.TenantAPIKeyScopeFromContext(ctx); ok {
+		return apperrors.NewForbiddenError("shared MCP endpoints can only be managed by a workspace administrator")
+	}
+	rows, err := s.repo.ListByTenant(ctx, tenantID)
+	if err != nil {
+		return err
+	}
+	for _, ep := range rows {
+		if ep != nil && ep.Shared {
+			return apperrors.NewConflictError("this workspace already has a shared MCP endpoint")
+		}
+	}
+	return nil
 }
 
 func (s *mcpEndpointService) getOwned(ctx context.Context, tenantID uint64, id string) (*types.MCPEndpoint, error) {

@@ -489,7 +489,29 @@ export default {
       addShare: '공유',
       unshareConfirm: '"{name}" 공유를 취소하시겠습니까?',
       tip1: '공유 후 스페이스 구성원은 설정된 권한에 따라 이 지식베이스에 액세스하게 됩니다.',
-      tip2: '편집 가능한 권한을 통해 구성원은 지식베이스 콘텐츠를 수정할 수 있으며, 읽기 전용 권한은 검색 및 Q&A만 허용합니다.'
+      tip2: '편집 가능한 권한을 통해 구성원은 지식베이스 콘텐츠를 수정할 수 있으며, 읽기 전용 권한은 검색 및 Q&A만 허용합니다.',
+      user: {
+        title: '공유 멤버',
+        description: '공유 스페이스를 만들지 않고 이 워크스페이스에서 접근할 사용자를 지정합니다.',
+        hintTitle: '멤버 권한 안내',
+        tip1: '권한이 부여된 사용자의 목록에 이 지식베이스가 직접 표시됩니다.',
+        tip2: '소유자는 생성자와 같은 관리 권한, 편집자는 콘텐츠 수정, 조회자는 검색과 Q&A만 가능합니다.',
+        sharedTo: '권한 부여된 사용자',
+        searchPlaceholder: '멤버 검색',
+        addShare: '사용자 지정',
+        selectUser: '멤버 선택',
+        permissionReadonly: '읽기 전용',
+        permissionEditable: '편집 가능',
+        permissionOwner: '소유자',
+        noGrants: '다른 사용자에게 권한이 없습니다',
+        grantedBy: '부여자',
+        revokeConfirm: '"{name}"의 권한을 취소하시겠습니까?',
+        revokeSuccess: '권한이 취소되었습니다',
+        revokeFailed: '권한 취소에 실패했습니다',
+        shareSuccess: '권한이 부여되었습니다',
+        shareFailed: '권한 부여에 실패했습니다',
+        columns: { member: '멤버' }
+      }
     },
     buttons: {
       create: '지식베이스 생성',
@@ -1008,6 +1030,7 @@ export default {
     create: '지식베이스 생성',
     subtitle: '지식베이스를 관리하고 구성합니다. 문서형과 Q&A형 지식베이스를 지원합니다',
     sharedToOrgs: '{count} 스페이스에 공유됨',
+    sharedToMembers: '{count}명의 멤버에게 공유됨',
     uninitializedBanner: '일부 지식베이스가 아직 초기화되지 않았습니다. 지식 문서를 추가하려면 먼저 설정에서 모델 정보를 구성해야 합니다',
     features: {
       knowledgeGraph: '지식 그래프 활성화됨',

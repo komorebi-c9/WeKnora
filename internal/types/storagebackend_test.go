@@ -1,8 +1,11 @@
 package types
 
 import (
+	"bytes"
+	"encoding/json"
 	"testing"
 
+	"github.com/Tencent/WeKnora/internal/utils"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -49,6 +52,30 @@ func TestStorageBackendFromEnvironment(t *testing.T) {
 	assert.Equal(t, StorageBackendSourceEnv, backend.Source)
 	assert.True(t, backend.LegacyAlias)
 	assert.Equal(t, "bucket", backend.Config.BucketName)
+}
+
+// TestStorageBackendConfigScanToleratesRotatedKey proves a row encrypted with
+// an older SYSTEM_AES_KEY still loads: the unusable secret is blanked instead
+// of failing the whole query (which used to 500 the storage backend list and
+// abort the startup migration).
+func TestStorageBackendConfigScanToleratesRotatedKey(t *testing.T) {
+	oldKey := bytes.Repeat([]byte("a"), 32)
+	encrypted, err := utils.EncryptAESGCM("secret", oldKey)
+	require.NoError(t, err)
+
+	t.Setenv("SYSTEM_AES_KEY", string(bytes.Repeat([]byte("b"), 32)))
+	payload, err := json.Marshal(StorageBackendConfig{
+		AccessKeyID:     encrypted,
+		SecretAccessKey: encrypted,
+		BucketName:      "bucket",
+	})
+	require.NoError(t, err)
+
+	var config StorageBackendConfig
+	require.NoError(t, config.Scan(payload))
+	assert.Empty(t, config.AccessKeyID)
+	assert.Empty(t, config.SecretAccessKey)
+	assert.Equal(t, "bucket", config.BucketName)
 }
 
 func TestStorageBackendRejectsTraversingPathPrefix(t *testing.T) {

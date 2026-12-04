@@ -15,6 +15,8 @@ export interface McpEndpoint {
   rate_limit_per_minute: number
   /** Public path the MCP client connects to, relative to the server origin. */
   path: string
+  /** Tenant-wide shared surface (`/mcp`), authenticated by the caller's Orion key. */
+  shared?: boolean
   last_used_at?: string | null
   created_at: string
   updated_at: string

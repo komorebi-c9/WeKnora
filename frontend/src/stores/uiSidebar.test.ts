@@ -17,7 +17,8 @@ test('sidebar drag bounds, collapse, button restore, and saved width stay consis
   try {
     setActivePinia(createPinia())
     const ui = useUIStore()
-    assert.equal(ui.sidebarDisplayWidth, 260)
+    assert.equal(ui.sidebarCollapsed, true, 'collapsed by default when nothing was saved')
+    assert.equal(ui.sidebarDisplayWidth, SIDEBAR_COLLAPSED_WIDTH)
     ui.resizeSidebar(900)
     assert.equal(ui.sidebarDisplayWidth, 280)
     ui.resizeSidebar(195)
@@ -43,6 +44,15 @@ test('sidebar drag bounds, collapse, button restore, and saved width stay consis
       setActivePinia(createPinia())
       assert.equal(useUIStore().sidebarDisplayWidth, 260)
     }
+
+    storage.set('sidebar_collapsed', 'true')
+    setActivePinia(createPinia())
+    const guided = useUIStore()
+    assert.equal(guided.sidebarCollapsed, true)
+    guided.expandSidebar({ persist: false })
+    assert.equal(guided.sidebarCollapsed, false)
+    setActivePinia(createPinia())
+    assert.equal(useUIStore().sidebarCollapsed, true, 'programmatic expand does not override the collapsed default')
   } finally {
     if (originalStorage) Object.defineProperty(globalThis, 'localStorage', originalStorage)
     else Reflect.deleteProperty(globalThis, 'localStorage')

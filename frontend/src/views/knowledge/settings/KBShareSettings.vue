@@ -3,35 +3,35 @@
     <div class="share-panel-header">
       <div class="share-panel-header-row">
         <div class="share-panel-titlewrap">
-          <h2 class="share-panel-title">{{ $t('organization.share.title') }}</h2>
+          <h2 class="share-panel-title">{{ $t('knowledgeEditor.share.user.title') }}</h2>
           <t-popup placement="bottom-start" trigger="hover" overlay-class-name="wk-popover share-hint-popup-overlay"
             :overlay-inner-style="shareHintPopupInnerStyle">
-            <button type="button" class="share-hint-trigger-btn" :aria-label="$t('knowledgeEditor.share.hintTitle')"
-              :title="$t('knowledgeEditor.share.hintTitle')">
+            <button type="button" class="share-hint-trigger-btn" :aria-label="$t('knowledgeEditor.share.user.hintTitle')"
+              :title="$t('knowledgeEditor.share.user.hintTitle')">
               <t-icon name="info-circle" size="16px" />
             </button>
             <template #content>
               <div class="share-hint-popover">
-                <p class="share-hint-title">{{ $t('knowledgeEditor.share.hintTitle') }}</p>
-                <p class="share-hint-desc">{{ $t('knowledgeEditor.share.tip1') }}</p>
-                <p class="share-hint-desc">{{ $t('knowledgeEditor.share.tip2') }}</p>
+                <p class="share-hint-title">{{ $t('knowledgeEditor.share.user.hintTitle') }}</p>
+                <p class="share-hint-desc">{{ $t('knowledgeEditor.share.user.tip1') }}</p>
+                <p class="share-hint-desc">{{ $t('knowledgeEditor.share.user.tip2') }}</p>
               </div>
             </template>
           </t-popup>
         </div>
       </div>
-      <p class="share-panel-desc">{{ $t('knowledgeEditor.share.description') }}</p>
+      <p class="share-panel-desc">{{ $t('knowledgeEditor.share.user.description') }}</p>
     </div>
 
     <div class="share-panel-list-wrap">
       <div class="share-panel-list-header">
         <div class="share-panel-titlewrap">
-          <span class="share-panel-list-title">{{ $t('organization.share.sharedTo') }}</span>
-          <span class="share-panel-count-badge">{{ filteredShares.length }}</span>
+          <span class="share-panel-list-title">{{ $t('knowledgeEditor.share.user.sharedTo') }}</span>
+          <span class="share-panel-count-badge">{{ filteredGrants.length }}</span>
         </div>
         <div class="share-panel-actions">
           <div class="share-panel-search">
-            <t-input v-model="searchQuery" size="small" :placeholder="$t('organization.share.searchPlaceholder')"
+            <t-input v-model="searchQuery" size="small" :placeholder="$t('knowledgeEditor.share.user.searchPlaceholder')"
               clearable>
               <template #prefix-icon>
                 <t-icon name="search" />
@@ -41,33 +41,36 @@
           <t-popup v-if="canShare" v-model="addPopupVisible" trigger="click" placement="bottom-end" destroy-on-close
             overlay-class-name="share-add-popup-overlay">
             <t-button theme="primary" variant="outline" shape="square" size="small" class="share-panel-add-btn"
-              :title="$t('knowledgeEditor.share.addShare')" :aria-label="$t('knowledgeEditor.share.addShare')">
+              :title="$t('knowledgeEditor.share.user.addShare')" :aria-label="$t('knowledgeEditor.share.user.addShare')">
               <template #icon><t-icon name="add" /></template>
             </t-button>
             <template #content>
               <div class="share-add-popup-inner" @click.stop>
-                <div class="member-invite-popup-title">{{ $t('organization.share.addShareDialogTitle') }}</div>
+                <div class="member-invite-popup-title">{{ $t('knowledgeEditor.share.user.addShare') }}</div>
                 <div class="org-upgrade-fields">
                   <div class="org-upgrade-field">
-                    <label class="org-upgrade-field-label">{{ $t('organization.share.selectOrg') }}</label>
-                    <ShareToSpaceOrgSelect v-model="selectedOrgId" :organizations="availableOrganizations"
-                      :loading="loadingOrgs" />
+                    <label class="org-upgrade-field-label">{{ $t('knowledgeEditor.share.user.selectUser') }}</label>
+                    <t-select v-model="selectedUserId" size="medium" filterable :loading="loadingMembers"
+                      :placeholder="$t('knowledgeEditor.share.user.selectUser')">
+                      <t-option v-for="member in availableMembers" :key="member.user_id" :value="member.user_id"
+                        :label="memberLabel(member)" />
+                    </t-select>
                   </div>
                   <div class="org-upgrade-field org-upgrade-field--last">
                     <label class="org-upgrade-field-label">{{ $t('organization.share.permission') }}</label>
                     <t-select v-model="selectedPermission" size="medium">
-                      <t-option value="viewer" :label="$t('organization.share.permissionReadonly')" />
-                      <t-option value="editor" :label="$t('organization.share.permissionEditable')" />
+                      <t-option value="viewer" :label="$t('knowledgeEditor.share.user.permissionReadonly')" />
+                      <t-option value="editor" :label="$t('knowledgeEditor.share.user.permissionEditable')" />
+                      <t-option value="owner" :label="$t('knowledgeEditor.share.user.permissionOwner')" />
                     </t-select>
-                    <p class="member-form-hint">{{ $t('organization.share.permissionTip') }}</p>
                   </div>
                 </div>
                 <div class="invite-popup-footer">
                   <t-button variant="outline" :disabled="submitting" @click="addPopupVisible = false">
                     {{ $t('common.cancel') }}
                   </t-button>
-                  <t-button theme="primary" :loading="submitting" :disabled="!selectedOrgId" @click="handleShare">
-                    {{ $t('knowledgeEditor.share.addShare') }}
+                  <t-button theme="primary" :loading="submitting" :disabled="!selectedUserId" @click="handleGrant">
+                    {{ $t('knowledgeEditor.share.user.addShare') }}
                   </t-button>
                 </div>
               </div>
@@ -76,50 +79,47 @@
         </div>
       </div>
 
-      <div v-if="loadingShares && shares.length === 0" class="share-panel-loading">
+      <div v-if="loadingGrants && grants.length === 0" class="share-panel-loading">
         <t-loading size="small" />
         <span>{{ $t('organization.share.loading') }}</span>
       </div>
-      <div v-else-if="filteredShares.length === 0" class="share-panel-empty">
+      <div v-else-if="filteredGrants.length === 0" class="share-panel-empty">
         <t-empty :description="searchQuery.trim()
           ? $t('organization.share.emptySearch', { q: searchQuery })
-          : $t('organization.share.noShares')" />
+          : $t('knowledgeEditor.share.user.noGrants')" />
       </div>
       <div v-else class="share-panel-table-shell">
-        <t-table row-key="id" :data="filteredShares" :columns="shareColumns" size="medium" hover stripe
-          :loading="loadingShares">
-          <template #space="{ row }">
+        <t-table row-key="id" :data="filteredGrants" :columns="grantColumns" size="medium" hover stripe
+          :loading="loadingGrants">
+          <template #member="{ row }">
             <div class="share-space-cell">
               <span class="share-space-name">
-                <SpaceAvatar :name="row.organization_name || ''"
-                  :avatar="getOrgForShare(row.organization_id)?.avatar" size="small" />
-                <span class="share-space-name-text">{{ row.organization_name }}</span>
+                <span class="share-space-name-text">{{ memberLabel(row) }}</span>
               </span>
-              <span v-if="row.shared_by_username" class="share-space-meta">
-                {{ $t('organization.share.sharedFrom') }} {{ row.shared_by_username }}
+              <span v-if="row.granted_by_username" class="share-space-meta">
+                {{ $t('knowledgeEditor.share.user.grantedBy') }} {{ row.granted_by_username }}
               </span>
             </div>
           </template>
           <template #permission="{ row }">
             <div class="share-permission-cell">
-              <t-select v-if="canShare" :value="row.permission" size="small" class="share-permission-select"
-                @change="(val: string) => handleUpdatePermission(row, val)">
-                <t-option value="viewer" :label="$t('organization.share.permissionReadonly')" />
-                <t-option value="editor" :label="$t('organization.share.permissionEditable')" />
+              <t-select v-if="canShare" :value="row.role" size="small" class="share-permission-select"
+                @change="(val: string) => handleUpdatePermission(row, val as KBUserRole)">
+                <t-option value="viewer" :label="$t('knowledgeEditor.share.user.permissionReadonly')" />
+                <t-option value="editor" :label="$t('knowledgeEditor.share.user.permissionEditable')" />
+                <t-option value="owner" :label="$t('knowledgeEditor.share.user.permissionOwner')" />
               </t-select>
-              <t-tag v-else size="small"
-                :theme="row.permission === 'editor' || row.permission === 'admin' ? 'warning' : 'default'"
-                variant="light">
-                {{ permissionLabel(row.permission) }}
+              <t-tag v-else size="small" :theme="row.role === 'owner' ? 'warning' : 'default'" variant="light">
+                {{ permissionLabel(row.role) }}
               </t-tag>
             </div>
           </template>
           <template #created_at="{ row }">{{ formatShareDate(row.created_at) }}</template>
           <template #actions="{ row }">
             <div v-if="canShare" class="share-table-actions">
-              <t-popconfirm :content="$t('knowledgeEditor.share.unshareConfirm', { name: row.organization_name })"
+              <t-popconfirm :content="$t('knowledgeEditor.share.user.revokeConfirm', { name: memberLabel(row) })"
                 :confirm-btn="{ content: $t('common.confirm'), theme: 'danger' }"
-                :cancel-btn="{ content: $t('common.cancel') }" placement="left" @confirm="handleUnshare(row)">
+                :cancel-btn="{ content: $t('common.cancel') }" placement="left" @confirm="handleRevoke(row)">
                 <t-tooltip :content="$t('organization.share.unshareAction')" placement="top">
                   <t-button theme="danger" shape="square" variant="text" size="small" @click.stop>
                     <template #icon><t-icon name="delete" /></template>
@@ -131,7 +131,6 @@
         </t-table>
       </div>
     </div>
-
   </div>
 </template>
 
@@ -139,18 +138,19 @@
 import { ref, computed, watch } from 'vue'
 import { MessagePlugin } from 'tdesign-vue-next'
 import { useI18n } from 'vue-i18n'
-import { useOrganizationStore } from '@/stores/organization'
-import { listKBShares } from '@/api/organization'
-import type { KnowledgeBaseShare } from '@/api/organization'
-import SpaceAvatar from '@/components/SpaceAvatar.vue'
-import ShareToSpaceOrgSelect from '@/components/ShareToSpaceOrgSelect.vue'
+import { useAuthStore } from '@/stores/auth'
+import {
+  createKBUserGrant,
+  deleteKBUserGrant,
+  listKBUserGrants,
+  updateKBUserGrant,
+  type KBUserGrant,
+  type KBUserRole,
+} from '@/api/knowledge-base/userGrants'
+import { fetchAllTenantMembers, type TenantMember } from '@/api/tenant/members'
 
 const { t } = useI18n()
-const orgStore = useOrganizationStore()
-
-function getOrgForShare(organizationId: string) {
-  return orgStore.organizations.find(o => o.id === organizationId)
-}
+const authStore = useAuthStore()
 
 interface Props {
   kbId: string
@@ -170,40 +170,33 @@ const shareHintPopupInnerStyle = {
   overflow: 'hidden',
 }
 
-const loadingOrgs = ref(false)
-const loadingShares = ref(false)
+const loadingMembers = ref(false)
+const loadingGrants = ref(false)
 const submitting = ref(false)
 const addPopupVisible = ref(false)
 const searchQuery = ref('')
-const selectedOrgId = ref('')
-const selectedPermission = ref<'viewer' | 'editor'>('viewer')
-const shares = ref<(KnowledgeBaseShare & { organization_name?: string })[]>([])
+const selectedUserId = ref('')
+const selectedPermission = ref<KBUserRole>('viewer')
+const grants = ref<KBUserGrant[]>([])
+const members = ref<TenantMember[]>([])
 
-const availableOrganizations = computed(() => {
-  const sharedOrgIds = new Set(shares.value.map(s => s.organization_id))
-  return orgStore.organizations.filter(
-    (org) =>
-      !sharedOrgIds.has(org.id) &&
-      (org.is_owner === true || org.my_role === 'admin' || org.my_role === 'editor')
+const availableMembers = computed(() => {
+  const granted = new Set(grants.value.map(item => item.user_id))
+  const currentUser = authStore.user?.id
+  return members.value.filter(member =>
+    member.status === 'active' && member.user_id !== currentUser && !granted.has(member.user_id)
   )
 })
 
-const filteredShares = computed(() => {
+const filteredGrants = computed(() => {
   const query = searchQuery.value.trim().toLowerCase()
-  if (!query) return shares.value
-  return shares.value.filter((share) => {
-    const haystack = [
-      share.organization_name,
-      share.shared_by_username,
-      permissionLabel(share.permission),
-    ].filter(Boolean).join(' ').toLowerCase()
-    return haystack.includes(query)
-  })
+  if (!query) return grants.value
+  return grants.value.filter(grant => memberLabel(grant).toLowerCase().includes(query))
 })
 
-const shareColumns = computed(() => {
+const grantColumns = computed(() => {
   const cols = [
-    { colKey: 'space', title: t('organization.share.columns.space'), ellipsis: true, minWidth: 180 },
+    { colKey: 'member', title: t('knowledgeEditor.share.user.columns.member'), ellipsis: true, minWidth: 180 },
     { colKey: 'permission', title: t('organization.share.columns.permission'), width: 132 },
     { colKey: 'created_at', title: t('organization.share.columns.sharedAt'), width: 154 },
   ]
@@ -213,11 +206,14 @@ const shareColumns = computed(() => {
   return cols
 })
 
-function permissionLabel(permission: string) {
-  if (permission === 'editor' || permission === 'admin') {
-    return t('organization.share.permissionEditable')
-  }
-  return t('organization.share.permissionReadonly')
+function memberLabel(member: Pick<KBUserGrant, 'username' | 'email' | 'user_id'> | TenantMember) {
+  return member.username || member.email || member.user_id
+}
+
+function permissionLabel(role: KBUserRole) {
+  if (role === 'owner') return t('knowledgeEditor.share.user.permissionOwner')
+  if (role === 'editor') return t('knowledgeEditor.share.user.permissionEditable')
+  return t('knowledgeEditor.share.user.permissionReadonly')
 }
 
 function formatShareDate(dateStr?: string) {
@@ -227,102 +223,74 @@ function formatShareDate(dateStr?: string) {
   return date.toLocaleDateString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit' })
 }
 
-async function loadOrganizations() {
-  loadingOrgs.value = true
+async function loadMembers() {
+  const tenantId = Number(authStore.currentTenantId || 0)
+  if (!tenantId) return
+  loadingMembers.value = true
   try {
-    await orgStore.fetchOrganizations()
+    members.value = (await fetchAllTenantMembers(tenantId)).filter(member => member.status === 'active')
   } finally {
-    loadingOrgs.value = false
+    loadingMembers.value = false
   }
 }
 
-async function loadShares() {
+async function loadGrants() {
   if (!props.kbId) return
-  loadingShares.value = true
+  loadingGrants.value = true
   try {
-    const result = await listKBShares(props.kbId)
-    if (result.success && result.data) {
-      const sharesData = (result.data as { shares?: KnowledgeBaseShare[] }).shares || result.data
-      const sharesList = Array.isArray(sharesData) ? sharesData : []
-      shares.value = sharesList.map((share: KnowledgeBaseShare) => ({
-        ...share,
-        organization_name: share.organization_name || orgStore.organizations.find(o => o.id === share.organization_id)?.name || share.organization_id
-      }))
-    }
-  } catch (e) {
-    console.error('Failed to load shares:', e)
+    const result = await listKBUserGrants(props.kbId)
+    grants.value = result.success && Array.isArray(result.data) ? result.data : []
   } finally {
-    loadingShares.value = false
+    loadingGrants.value = false
   }
 }
 
-async function handleShare() {
-  if (!selectedOrgId.value) return
-
+async function handleGrant() {
+  if (!selectedUserId.value) return
   submitting.value = true
   try {
-    const result = await orgStore.shareKnowledgeBase(props.kbId, {
-      organization_id: selectedOrgId.value,
-      permission: selectedPermission.value
+    const result = await createKBUserGrant(props.kbId, {
+      user_id: selectedUserId.value,
+      role: selectedPermission.value,
     })
     if (result.success) {
-      MessagePlugin.success(t('organization.share.shareSuccess'))
-      selectedOrgId.value = ''
+      MessagePlugin.success(t('knowledgeEditor.share.user.shareSuccess'))
+      selectedUserId.value = ''
       selectedPermission.value = 'viewer'
       addPopupVisible.value = false
-      await loadShares()
+      await Promise.all([loadGrants(), loadMembers()])
     } else {
-      MessagePlugin.error(result.message || t('organization.share.shareFailed'))
+      MessagePlugin.error(result.message || t('knowledgeEditor.share.user.shareFailed'))
     }
-  } catch (e: unknown) {
-    const message = e instanceof Error ? e.message : t('organization.share.shareFailed')
-    MessagePlugin.error(message)
   } finally {
     submitting.value = false
   }
 }
 
-async function handleUpdatePermission(share: KnowledgeBaseShare, newPermission: string) {
-  if (share.permission === newPermission) return
-
-  try {
-    const result = await orgStore.changeKnowledgeBaseSharePermission(props.kbId, share.id, {
-      permission: newPermission as 'viewer' | 'editor'
-    })
-    if (result.success) {
-      MessagePlugin.success(t('organization.roleUpdated'))
-      await loadShares()
-    } else {
-      MessagePlugin.error(result.message || t('organization.roleUpdateFailed'))
-    }
-  } catch (e: unknown) {
-    const message = e instanceof Error ? e.message : t('organization.roleUpdateFailed')
-    MessagePlugin.error(message)
+async function handleUpdatePermission(grant: KBUserGrant, role: KBUserRole) {
+  if (grant.role === role) return
+  const result = await updateKBUserGrant(props.kbId, grant.id, { role })
+  if (result.success) {
+    MessagePlugin.success(t('organization.roleUpdated'))
+    await loadGrants()
+  } else {
+    MessagePlugin.error(result.message || t('organization.roleUpdateFailed'))
   }
 }
 
-async function handleUnshare(share: KnowledgeBaseShare) {
-  try {
-    const result = await orgStore.unshareKnowledgeBase(
-      props.kbId,
-      share.id,
-      share.organization_id
-    )
-    if (result.success) {
-      MessagePlugin.success(t('organization.share.unshareSuccess'))
-      await loadShares()
-    } else {
-      MessagePlugin.error(result.message || t('organization.share.unshareFailed'))
-    }
-  } catch (e: unknown) {
-    const message = e instanceof Error ? e.message : t('organization.share.unshareFailed')
-    MessagePlugin.error(message)
+async function handleRevoke(grant: KBUserGrant) {
+  const result = await deleteKBUserGrant(props.kbId, grant.id)
+  if (result.success) {
+    MessagePlugin.success(t('knowledgeEditor.share.user.revokeSuccess'))
+    await Promise.all([loadGrants(), loadMembers()])
+  } else {
+    MessagePlugin.error(result.message || t('knowledgeEditor.share.user.revokeFailed'))
   }
 }
 
 watch(() => props.kbId, async (newKbId) => {
   if (newKbId) {
-    await Promise.all([loadOrganizations(), loadShares()])
+    await Promise.all([loadMembers(), loadGrants()])
   }
 }, { immediate: true })
 </script>

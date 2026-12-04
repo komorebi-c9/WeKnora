@@ -25,7 +25,7 @@
           </template>
         </div>
     </div>
-    <GlobalInvitationBell v-if="!uiStore.sidebarCollapsed" v-slot="{ count, open }">
+    <GlobalInvitationBell v-if="showUserMenuItem('notify') && !uiStore.sidebarCollapsed" v-slot="{ count, open }">
       <t-tooltip :content="t('notifications.title')" placement="top">
         <button type="button" class="user-notify" :class="{ 'is-open': open }"
           :aria-label="t('notifications.title')" @click.stop>
@@ -36,7 +36,7 @@
       </t-tooltip>
     </GlobalInvitationBell>
     </div>
-    <GlobalInvitationBell v-if="uiStore.sidebarCollapsed" v-slot="{ count, open }">
+    <GlobalInvitationBell v-if="showUserMenuItem('notify') && uiStore.sidebarCollapsed" v-slot="{ count, open }">
       <t-tooltip :content="t('notifications.title')" placement="right">
         <button type="button" class="user-notify" :class="{ 'is-open': open }"
           :aria-label="t('notifications.title')" @click.stop>
@@ -272,6 +272,7 @@ const canManageModels = computed(() =>
 // key → 头像区域 / 下拉菜单项（从上到下）：
 //   identity    侧栏身份行（空间名 / 用户 · 角色）、下拉头像卡片
 //   tenant      下拉空间信息面板及空间切换浮层
+//   notify      左下角通知铃铛（展开 / 收起侧栏两种形态）
 //   personal    个人设置
 //   workspace   空间设置
 //   members     成员管理
@@ -283,6 +284,7 @@ const canManageModels = computed(() =>
 //   logout      退出登录
 const HIDDEN_USER_MENU_ITEMS = new Set<string>([
   'tenant',
+  'notify',
   'personal',
   'workspace',
   'members',

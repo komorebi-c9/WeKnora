@@ -39,6 +39,11 @@ type UserService interface {
 	// identity: callers must never supply them, otherwise a public number
 	// would be enough to impersonate another account.
 	LoginWithOrion(ctx context.Context, credential string) (*types.LoginResponse, error)
+	// ResolveOrionUser validates an Orion credential and returns the local
+	// account it identifies, provisioning the account, its organisation
+	// workspace and the membership on first sight. No session token is
+	// issued; the shared MCP surface uses it to learn who is calling.
+	ResolveOrionUser(ctx context.Context, credential string) (*types.User, error)
 	// GetUserByID gets a user by ID
 	GetUserByID(ctx context.Context, id string) (*types.User, error)
 	// GetUsersByIDs batch-fetches users by id, returning a map keyed by

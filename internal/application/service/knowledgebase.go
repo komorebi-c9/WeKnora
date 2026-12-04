@@ -46,27 +46,28 @@ const kbDeleteTaskMaxRetry = 3
 
 // knowledgeBaseService implements the knowledge base service interface
 type knowledgeBaseService struct {
-	repo            interfaces.KnowledgeBaseRepository
-	kgRepo          interfaces.KnowledgeRepository
-	chunkRepo       interfaces.ChunkRepository
-	shareRepo       interfaces.KBShareRepository
-	kbShareService  interfaces.KBShareService
-	modelService    interfaces.ModelService
-	retrieveEngine  interfaces.RetrieveEngineRegistry
-	ownership       retriever.TenantStoreOwnership
-	tenantRepo      interfaces.TenantRepository
-	fileSvc         interfaces.FileService
-	storageResolver interfaces.StorageBackendResolver
-	graphEngine     interfaces.RetrieveGraphRepository
-	asynqClient     interfaces.TaskEnqueuer
-	taskInspector   interfaces.TaskInspector
-	taskPendingRepo interfaces.TaskPendingOpsRepository
-	dsRepo          interfaces.DataSourceRepository
-	syncLogRepo     interfaces.SyncLogRepository
-	dsScheduler     *datasource.Scheduler
-	audit           interfaces.AuditLogService
-	resourceCatalog interfaces.ResourceCatalog
-	wikiRepo        interfaces.WikiPageRepository
+	repo               interfaces.KnowledgeBaseRepository
+	kgRepo             interfaces.KnowledgeRepository
+	chunkRepo          interfaces.ChunkRepository
+	shareRepo          interfaces.KBShareRepository
+	kbShareService     interfaces.KBShareService
+	kbUserGrantService interfaces.KBUserGrantService
+	modelService       interfaces.ModelService
+	retrieveEngine     interfaces.RetrieveEngineRegistry
+	ownership          retriever.TenantStoreOwnership
+	tenantRepo         interfaces.TenantRepository
+	fileSvc            interfaces.FileService
+	storageResolver    interfaces.StorageBackendResolver
+	graphEngine        interfaces.RetrieveGraphRepository
+	asynqClient        interfaces.TaskEnqueuer
+	taskInspector      interfaces.TaskInspector
+	taskPendingRepo    interfaces.TaskPendingOpsRepository
+	dsRepo             interfaces.DataSourceRepository
+	syncLogRepo        interfaces.SyncLogRepository
+	dsScheduler        *datasource.Scheduler
+	audit              interfaces.AuditLogService
+	resourceCatalog    interfaces.ResourceCatalog
+	wikiRepo           interfaces.WikiPageRepository
 }
 
 // NewKnowledgeBaseService creates a new knowledge base service
@@ -75,6 +76,7 @@ func NewKnowledgeBaseService(repo interfaces.KnowledgeBaseRepository,
 	chunkRepo interfaces.ChunkRepository,
 	shareRepo interfaces.KBShareRepository,
 	kbShareService interfaces.KBShareService,
+	kbUserGrantService interfaces.KBUserGrantService,
 	modelService interfaces.ModelService,
 	retrieveEngine interfaces.RetrieveEngineRegistry,
 	ownership retriever.TenantStoreOwnership,
@@ -93,27 +95,28 @@ func NewKnowledgeBaseService(repo interfaces.KnowledgeBaseRepository,
 	wikiRepo interfaces.WikiPageRepository,
 ) interfaces.KnowledgeBaseService {
 	return &knowledgeBaseService{
-		repo:            repo,
-		kgRepo:          kgRepo,
-		chunkRepo:       chunkRepo,
-		shareRepo:       shareRepo,
-		kbShareService:  kbShareService,
-		modelService:    modelService,
-		retrieveEngine:  retrieveEngine,
-		ownership:       ownership,
-		tenantRepo:      tenantRepo,
-		fileSvc:         fileSvc,
-		storageResolver: storageResolver,
-		graphEngine:     graphEngine,
-		asynqClient:     asynqClient,
-		taskInspector:   taskInspector,
-		taskPendingRepo: taskPendingRepo,
-		dsRepo:          dsRepo,
-		syncLogRepo:     syncLogRepo,
-		dsScheduler:     dsScheduler,
-		audit:           audit,
-		resourceCatalog: resourceCatalog,
-		wikiRepo:        wikiRepo,
+		repo:               repo,
+		kgRepo:             kgRepo,
+		chunkRepo:          chunkRepo,
+		shareRepo:          shareRepo,
+		kbShareService:     kbShareService,
+		kbUserGrantService: kbUserGrantService,
+		modelService:       modelService,
+		retrieveEngine:     retrieveEngine,
+		ownership:          ownership,
+		tenantRepo:         tenantRepo,
+		fileSvc:            fileSvc,
+		storageResolver:    storageResolver,
+		graphEngine:        graphEngine,
+		asynqClient:        asynqClient,
+		taskInspector:      taskInspector,
+		taskPendingRepo:    taskPendingRepo,
+		dsRepo:             dsRepo,
+		syncLogRepo:        syncLogRepo,
+		dsScheduler:        dsScheduler,
+		audit:              audit,
+		resourceCatalog:    resourceCatalog,
+		wikiRepo:           wikiRepo,
 	}
 }
 
@@ -204,6 +207,7 @@ func (s *knowledgeBaseService) CreateKnowledgeBase(ctx context.Context,
 		"knowledge_base", kb.ID, types.AuditOutcomeSuccess, map[string]any{
 			"name": kb.Name, "type": kb.Type,
 		})
+	publishOrionKnowledgeAudit(ctx, s.audit, types.AuditActionKBCreated, kb.Name)
 
 	logger.Infof(ctx, "Knowledge base created successfully, ID: %s, name: %s", kb.ID, kb.Name)
 	return kb, nil
@@ -1133,6 +1137,7 @@ func (s *knowledgeBaseService) DeleteKnowledgeBase(ctx context.Context, id strin
 	}
 	recordKBActivity(ctx, s.audit, tenantID, id, types.AuditActionKBDeleted,
 		"knowledge_base", id, types.AuditOutcomeSuccess, map[string]any{"name": deletedName})
+	publishOrionKnowledgeAudit(ctx, s.audit, types.AuditActionKBDeleted, deletedName)
 
 	// Stop both ephemeral queue work and durable wiki operations that target
 	// the now-deleted KB. ProcessKBDelete repeats this with document IDs and
@@ -1152,6 +1157,12 @@ func (s *knowledgeBaseService) DeleteKnowledgeBase(ctx context.Context, id strin
 	if s.shareRepo != nil {
 		if delErr := s.shareRepo.DeleteByKnowledgeBaseID(ctx, id); delErr != nil {
 			logger.Warnf(ctx, "Failed to delete KB shares for knowledge base %s: %v", id, delErr)
+		}
+	}
+	// Intra-tenant user grants follow the same lifecycle.
+	if s.kbUserGrantService != nil {
+		if delErr := s.kbUserGrantService.DeleteByKnowledgeBaseID(ctx, id); delErr != nil {
+			logger.Warnf(ctx, "Failed to delete KB user grants for knowledge base %s: %v", id, delErr)
 		}
 	}
 

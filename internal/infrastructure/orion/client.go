@@ -11,9 +11,8 @@
 //
 // The shape is what tells them apart: see NewCredential. The user identity is
 // consumed, including the org-admin flag: an Orion administrator is mirrored
-// as a WeKnora system administrator. The organisation itself (orgId/orgName)
-// is still ignored — WeKnora gives every mirrored user their own personal
-// workspace, so the org membership is not mapped onto a shared workspace.
+// as a WeKnora system administrator. The org id is consumed as well: WeKnora
+// maps one Orion organisation onto one workspace whose id is the org id.
 package orion
 
 import (
@@ -68,11 +67,15 @@ var (
 // Identity is the caller's identity as reported by Orion.
 //
 // The org-admin flag is consumed: an Orion administrator becomes a WeKnora
-// system administrator. The organisation the caller belongs to (orgId/orgName)
-// is still ignored, because every mirrored user gets a personal workspace of
-// their own rather than sharing their Orion organisation's one.
+// system administrator. OrgID is the Orion organisation the caller belongs
+// to; callers use it as the id of the shared WeKnora workspace.
 type Identity struct {
-	ID       int64
+	// ID is the Orion user id as a string. Current Orion builds use UUIDs;
+	// older builds used numeric ids. Both are preserved verbatim because the
+	// local users.id column is a varchar and existing accounts must keep
+	// matching their previously stored identifier.
+	ID       string
+	OrgID    uint64
 	Username string
 	Email    *string
 	Avatar   *string
@@ -175,31 +178,63 @@ type envelope struct {
 
 // mePayload mirrors the subset of the Orion IAM user that WeKnora stores.
 // Field names are camelCase because the Rust struct is serialised with
-// #[serde(rename_all = "camelCase")]. Unknown keys (orgId, orgName, mobile,
+// #[serde(rename_all = "camelCase")]. Unknown keys (orgName, mobile,
 // myInviteCode, hasPassword, roles, permissions, ...) are ignored by
 // encoding/json on purpose, and status is absent from this endpoint, so it
 // stays nil and callers treat the account as active.
 type mePayload struct {
-	ID       flexibleID `json:"id"`
-	Name     string     `json:"name"`
-	Username string     `json:"username"`
-	Email    *string    `json:"email"`
-	Avatar   *string    `json:"avatar"`
-	Status   *int       `json:"status"`
-	IsAdmin  *bool      `json:"isAdmin"`
+	ID       flexibleUserID `json:"id"`
+	OrgID    flexibleOrgID  `json:"orgId"`
+	Name     string         `json:"name"`
+	Username string         `json:"username"`
+	Email    *string        `json:"email"`
+	Avatar   *string        `json:"avatar"`
+	Status   *int           `json:"status"`
+	IsAdmin  *bool          `json:"isAdmin"`
 }
 
-// flexibleID decodes an Orion user id whether it travels as a JSON number or
-// as a decimal string.
+// flexibleUserID decodes an Orion user id whether it travels as a JSON string
+// or as a JSON number.
 //
-// Orion switched iam_user.id to a string primary key (v0.0.67.1) and now
-// serialises it as "100000001"; older builds emitted 100000001. Pinning one
-// shape broke the whole exchange for the other: a strict int64 made every
-// /orion/v1/iam/me response fail to unmarshal, which surfaced to users as
-// "Orion identity service is unavailable" and an SSO-only entry page.
-type flexibleID int64
+// Orion moved iam_user.id to a string primary key: some builds emit numeric
+// strings ("100000001"), current builds emit UUIDs
+// ("971e91c084214d12929b44ca0bb9c5f9"). The value is kept verbatim so existing
+// local accounts still match after the shape change; only genuinely invalid
+// JSON types (bool, object, …) are rejected.
+type flexibleUserID string
 
-func (v *flexibleID) UnmarshalJSON(data []byte) error {
+func (v *flexibleUserID) UnmarshalJSON(data []byte) error {
+	raw := strings.TrimSpace(string(data))
+	if raw == "" || raw == "null" {
+		*v = ""
+		return nil
+	}
+	if raw[0] == '"' {
+		var quoted string
+		if err := json.Unmarshal(data, &quoted); err != nil {
+			return err
+		}
+		*v = flexibleUserID(strings.TrimSpace(quoted))
+		return nil
+	}
+	// A bare token must be an integer id from an older Orion build.
+	n, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil {
+		return fmt.Errorf("user id %s is not a string or integer: %w", raw, err)
+	}
+	if n <= 0 {
+		return fmt.Errorf("user id %s is not positive", raw)
+	}
+	*v = flexibleUserID(raw)
+	return nil
+}
+
+// flexibleOrgID decodes the numeric organisation id from a JSON number or a
+// decimal string. The org id becomes the local tenant id, so it must fit the
+// tenants.id integer column.
+type flexibleOrgID uint64
+
+func (v *flexibleOrgID) UnmarshalJSON(data []byte) error {
 	raw := strings.TrimSpace(string(data))
 	if raw == "" || raw == "null" {
 		*v = 0
@@ -216,11 +251,11 @@ func (v *flexibleID) UnmarshalJSON(data []byte) error {
 			return nil
 		}
 	}
-	n, err := strconv.ParseInt(raw, 10, 64)
+	n, err := strconv.ParseUint(raw, 10, 64)
 	if err != nil {
-		return fmt.Errorf("user id %s is not an integer: %w", raw, err)
+		return fmt.Errorf("org id %s is not an unsigned integer: %w", raw, err)
 	}
-	*v = flexibleID(n)
+	*v = flexibleOrgID(n)
 	return nil
 }
 
@@ -299,13 +334,18 @@ func (c *HTTPClient) Me(ctx context.Context, credential Credential) (*Identity, 
 	if err := json.Unmarshal(env.Data, &payload); err != nil {
 		return nil, fmt.Errorf("%w: malformed identity: %v", ErrUpstream, err)
 	}
-	// Only the user id is required: the workspace is derived from the user.
-	if payload.ID <= 0 {
+	// Both ids are required: the workspace is derived from the org id, so a
+	// response without it cannot be mapped onto a tenant.
+	if strings.TrimSpace(string(payload.ID)) == "" {
 		return nil, fmt.Errorf("%w: identity is missing the user id", ErrUpstream)
+	}
+	if payload.OrgID == 0 {
+		return nil, fmt.Errorf("%w: identity is missing the org id", ErrUpstream)
 	}
 
 	return &Identity{
-		ID:       int64(payload.ID),
+		ID:       string(payload.ID),
+		OrgID:    uint64(payload.OrgID),
 		Username: strings.TrimSpace(payload.Username),
 		Email:    payload.Email,
 		Avatar:   payload.Avatar,

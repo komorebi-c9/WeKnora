@@ -87,7 +87,7 @@ func newMemoryAdminHarnessWithAudit(t *testing.T, enforceRBAC, persistentAudit b
 	var auditService interfaces.AuditLogService = audit
 	if persistentAudit {
 		require.NoError(t, db.AutoMigrate(&types.AuditLog{}))
-		auditService = service.NewAuditLogService(repository.NewAuditLogRepository(db))
+		auditService = service.NewAuditLogService(repository.NewAuditLogRepository(db), nil)
 	}
 	r := gin.New()
 	r.Use(middleware.ErrorHandler(), middleware.AuditServiceProvider(auditService))
@@ -380,7 +380,7 @@ func TestMemoryAdminAuditTenantFeed(t *testing.T) {
 
 			t.Run("tenant_feed", func(t *testing.T) {
 				// 写入知识库作用域事件，确认记忆修复不把知识库私有活动暴露给租户 feed。
-				auditService := service.NewAuditLogService(repository.NewAuditLogRepository(h.db))
+				auditService := service.NewAuditLogService(repository.NewAuditLogRepository(h.db), nil)
 				require.NoError(t, auditService.Log(ctx, &types.AuditLog{
 					TenantID: 1, Action: types.AuditActionKnowledgeCreated,
 					ScopeType: "knowledge_base", ScopeID: "private-kb",

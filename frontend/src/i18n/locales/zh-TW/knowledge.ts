@@ -489,7 +489,29 @@ export default {
       addShare: '共享',
       unshareConfirm: '確定要取消對「{name}」的共享嗎？',
       tip1: '共享後，空間成員將根據設定的權限存取此知識庫',
-      tip2: '可編輯權限允許成員修改知識庫內容，唯讀權限僅允許檢索和問答'
+      tip2: '可編輯權限允許成員修改知識庫內容，唯讀權限僅允許檢索和問答',
+      user: {
+        title: '共享成員',
+        description: '指定本空間內可存取此知識庫的使用者，無需建立共享空間。',
+        hintTitle: '成員授權說明',
+        tip1: '被授權使用者將直接在其知識庫清單中看到此知識庫。',
+        tip2: '所有者擁有與知識庫建立者相同的管理權限；編輯者可修改內容；唯讀使用者僅可檢索和問答。',
+        sharedTo: '已授權使用者',
+        searchPlaceholder: '搜尋成員',
+        addShare: '授權使用者',
+        selectUser: '選擇成員',
+        permissionReadonly: '可存取（唯讀）',
+        permissionEditable: '可編輯',
+        permissionOwner: '所有者',
+        noGrants: '尚未授權其他使用者',
+        grantedBy: '授權人',
+        revokeConfirm: '確定要取消對「{name}」的授權嗎？',
+        revokeSuccess: '已取消授權',
+        revokeFailed: '取消授權失敗',
+        shareSuccess: '授權成功',
+        shareFailed: '授權失敗',
+        columns: { member: '成員' }
+      }
     },
     buttons: {
       create: '建立知識庫',
@@ -1008,6 +1030,7 @@ export default {
     create: '新建知識庫',
     subtitle: '管理和組織您的知識庫，支援文件型和問答型知識庫',
     sharedToOrgs: '已共享給 {count} 個空間',
+    sharedToMembers: '已分享給 {count} 位成員',
     uninitializedBanner: '部分知識庫尚未初始化，需要先在設定中設定模型資訊才能新增知識文件',
     features: {
       knowledgeGraph: '知識圖譜',

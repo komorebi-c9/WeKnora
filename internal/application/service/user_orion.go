@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
 
+	apprepo "github.com/Tencent/WeKnora/internal/application/repository"
 	"github.com/Tencent/WeKnora/internal/infrastructure/orion"
 	"github.com/Tencent/WeKnora/internal/logger"
 	"github.com/Tencent/WeKnora/internal/types"
@@ -51,9 +51,31 @@ const (
 // supply it, otherwise anyone holding a public number could impersonate another
 // account. Exactly one upstream call is made.
 //
-// Every mirrored user owns a personal workspace rather than sharing the one
-// their Orion organisation maps to, so orgId/orgName/isAdmin are never read.
+// Mirrored users share one workspace per Orion organisation: the workspace id
+// is the org id reported by /iam/me and its name is lolr-{orgId}.
 func (s *userService) LoginWithOrion(ctx context.Context, credential string) (*types.LoginResponse, error) {
+	user, err := s.ResolveOrionUser(ctx, credential)
+	if err != nil {
+		return nil, err
+	}
+
+	accessToken, refreshToken, err := s.generateTokensForTenant(ctx, user, user.TenantID)
+	if err != nil {
+		logger.Errorf(ctx, "Failed to issue tokens for Orion user %s: %v", user.ID, err)
+		return nil, err
+	}
+
+	logger.Infof(ctx, "Orion SSO login succeeded: user=%s tenant=%d", user.ID, user.TenantID)
+	return s.loginResponseForToken(ctx, user, accessToken, refreshToken, user.TenantID,
+		"Login successful"), nil
+}
+
+// ResolveOrionUser validates an Orion credential and returns the local account
+// it identifies, provisioning the user, their organisation workspace and the
+// membership on first sight. It issues no token, which is what lets the shared
+// MCP surface reuse the very same "jump from Orion" synchronization without
+// minting a browser session.
+func (s *userService) ResolveOrionUser(ctx context.Context, credential string) (*types.User, error) {
 	cfg := s.config
 	if cfg == nil || !cfg.OrionAuth.IsEnabled() {
 		return nil, ErrOrionDisabled
@@ -72,49 +94,50 @@ func (s *userService) LoginWithOrion(ctx context.Context, credential string) (*t
 	// Status is optional: Orion builds that do not return it must not reject
 	// every login, so an absent value is read as "normal".
 	if identity.Status != nil && *identity.Status != 1 {
-		logger.Warnf(ctx, "Orion user %d is not active (status=%d)", identity.ID, *identity.Status)
+		logger.Warnf(ctx, "Orion user %s is not active (status=%d)", identity.ID, *identity.Status)
 		return nil, ErrOrionAccountInactive
 	}
 
-	user, err := s.ensureOrionAccount(ctx, identity)
-	if err != nil {
-		return nil, err
-	}
-
-	accessToken, refreshToken, err := s.generateTokensForTenant(ctx, user, user.TenantID)
-	if err != nil {
-		logger.Errorf(ctx, "Failed to issue tokens for Orion user %s: %v", user.ID, err)
-		return nil, err
-	}
-
-	logger.Infof(ctx, "Orion SSO login succeeded: user=%s tenant=%d", user.ID, user.TenantID)
-	return s.loginResponseForToken(ctx, user, accessToken, refreshToken, user.TenantID,
-		"Login successful"), nil
+	return s.ensureOrionAccount(ctx, identity)
 }
 
 // ensureOrionAccount returns the local account whose id equals the Orion user
-// id, provisioning one on first sight.
+// id, provisioning one on first sight. Every user is attached to the workspace
+// of their Orion organisation, creating that workspace on first sight.
 //
-// The provisioning steps are deliberately the same ones Register uses: create a
-// personal workspace, create the account inside it, then make the account the
-// owner. Existing accounts keep their workspace, username, role and platform
-// -admin flag unless Orion promotes them: an Orion admin (is_admin=true) is
-// mirrored as a WeKnora system administrator. The flag is only ever granted,
-// never revoked automatically, so demoting someone in Orion cannot silently
-// strip a WeKnora platform administrator.
+// Existing accounts keep their username, tenant roles and platform-admin flag
+// unless Orion promotes them: an Orion admin (is_admin=true) is mirrored as a
+// WeKnora system administrator. The flag is only ever granted, never revoked
+// automatically, so demoting someone in Orion cannot silently strip a WeKnora
+// platform administrator.
 func (s *userService) ensureOrionAccount(
 	ctx context.Context, identity *orion.Identity,
 ) (*types.User, error) {
-	userID := strconv.FormatInt(identity.ID, 10)
+	userID := identity.ID
+	tenant, tenantCreated, err := s.ensureOrionTenant(ctx, identity)
+	if err != nil {
+		return nil, err
+	}
+
 	if existing, err := s.userRepo.GetUserByID(ctx, userID); err == nil && existing != nil {
-		if identity.IsAdmin != nil && *identity.IsAdmin && !existing.IsSystemAdmin {
+		promoteAdmin := identity.IsAdmin != nil && *identity.IsAdmin && !existing.IsSystemAdmin
+		if promoteAdmin {
 			existing.IsSystemAdmin = true
-			if updateErr := s.userRepo.UpdateUser(ctx, existing); updateErr != nil {
-				logger.Errorf(ctx, "Failed to grant system admin to Orion user %s: %v",
-					userID, updateErr)
-				return nil, updateErr
-			}
 			logger.Infof(ctx, "Orion user %s is an org admin; granted WeKnora system admin", userID)
+		}
+		persisted, err := s.attachOrionUserToTenant(ctx, existing, tenant.ID, tenantCreated)
+		if err != nil {
+			logger.Errorf(ctx, "Failed to attach Orion user %s to workspace %d: %v",
+				userID, tenant.ID, err)
+			return nil, err
+		}
+		// A user already at home in the org workspace did not go through the
+		// UpdateUser inside attach, so persist the admin promotion separately.
+		if promoteAdmin && !persisted {
+			if err := s.userRepo.UpdateUser(ctx, existing); err != nil {
+				logger.Errorf(ctx, "Failed to grant system admin to Orion user %s: %v", userID, err)
+				return nil, err
+			}
 		}
 		return existing, nil
 	}
@@ -125,12 +148,6 @@ func (s *userService) ensureOrionAccount(
 	}
 	email, err := s.orionAvailableEmail(ctx, identity)
 	if err != nil {
-		return nil, err
-	}
-
-	tenant, err := s.createPersonalWorkspace(ctx, username)
-	if err != nil {
-		logger.Errorf(ctx, "Failed to create personal workspace for Orion user %s: %v", userID, err)
 		return nil, err
 	}
 
@@ -153,50 +170,131 @@ func (s *userService) ensureOrionAccount(
 
 	if createErr := s.userRepo.CreateUser(ctx, user); createErr != nil {
 		// A concurrent first login may have inserted the same row between the
-		// read and the insert: keep that account and drop the workspace we
-		// just created so it does not become an orphan.
-		s.discardWorkspace(ctx, tenant.ID)
+		// read and the insert: keep that account and attach it to the shared
+		// org workspace instead of deleting a workspace other users may use.
 		if existing, getErr := s.userRepo.GetUserByID(ctx, userID); getErr == nil && existing != nil {
+			promoteAdmin := identity.IsAdmin != nil && *identity.IsAdmin && !existing.IsSystemAdmin
+			if promoteAdmin {
+				existing.IsSystemAdmin = true
+			}
+			persisted, err := s.attachOrionUserToTenant(ctx, existing, tenant.ID, tenantCreated)
+			if err != nil {
+				return nil, err
+			}
+			if promoteAdmin && !persisted {
+				if err := s.userRepo.UpdateUser(ctx, existing); err != nil {
+					return nil, err
+				}
+			}
 			return existing, nil
 		}
 		logger.Errorf(ctx, "Failed to create user %s from Orion identity: %v", userID, createErr)
 		return nil, createErr
 	}
 
-	// Same invariant as Register: the account owns the workspace it was just
-	// given. Failure here rolls everything back rather than leaving a
-	// workspace nobody can administer.
-	if s.memberService != nil {
-		if _, err := s.memberService.EnsureOwner(ctx, user.ID, tenant.ID); err != nil {
-			logger.Errorf(ctx, "Failed to make Orion user %s the owner of workspace %d: %v",
-				user.ID, tenant.ID, err)
-			_ = s.userRepo.DeleteUser(ctx, user.ID)
-			s.discardWorkspace(ctx, tenant.ID)
-			return nil, errors.New("failed to finalise workspace ownership")
-		}
+	if _, err := s.attachOrionUserToTenant(ctx, user, tenant.ID, tenantCreated); err != nil {
+		logger.Errorf(ctx, "Failed to attach Orion user %s to workspace %d: %v",
+			userID, tenant.ID, err)
+		_ = s.userRepo.DeleteUser(ctx, user.ID)
+		return nil, err
 	}
 
-	logger.Infof(ctx, "Provisioned Orion user %s with personal workspace %d", userID, tenant.ID)
-
-	// The fresh workspace starts with no models. Kick off a background
-	// reconciliation against the shared global Orion api key so the first
-	// login already sees the catalogue instead of waiting for the periodic
-	// sweep. Failure is non-fatal: login proceeds and the runner retries.
-	s.modelSync.SyncTenantBackground(tenant.ID)
-
+	logger.Infof(ctx, "Provisioned Orion user %s in org workspace %d", userID, tenant.ID)
 	return user, nil
 }
 
-// discardWorkspace removes a workspace created for an account that then failed
-// to materialise, so a failed login does not leave an ownerless tenant behind.
-func (s *userService) discardWorkspace(ctx context.Context, tenantID uint64) {
-	if tenantID == 0 {
-		return
+// ensureOrionTenant resolves the org workspace by its Orion org id. A missing
+// workspace is created with that exact id and a lolr-{orgId} name; a concurrent
+// creator's row is reused instead of failing the login. Only the creator kicks
+// off the model reconciliation, using the shared global Orion api key.
+func (s *userService) ensureOrionTenant(
+	ctx context.Context, identity *orion.Identity,
+) (*types.Tenant, bool, error) {
+	orgID := uint64(identity.OrgID)
+	tenant, err := s.tenantService.GetTenantByID(ctx, orgID)
+	if err == nil && tenant != nil {
+		return tenant, false, nil
 	}
-	if err := s.tenantService.DeleteTenant(ctx, tenantID); err != nil {
-		logger.Warnf(ctx, "Failed to roll back workspace %d after Orion provisioning failure: %v",
-			tenantID, err)
+	if err != nil && !errors.Is(err, apprepo.ErrTenantNotFound) {
+		logger.Errorf(ctx, "Failed to look up workspace for Orion org %d: %v", orgID, err)
+		return nil, false, err
 	}
+
+	created, err := s.tenantService.CreateTenant(ctx, &types.Tenant{
+		ID:          orgID,
+		Name:        fmt.Sprintf("lolr-%d", orgID),
+		Description: "Default workspace",
+		Status:      "active",
+	})
+	if err != nil {
+		if existing, getErr := s.tenantService.GetTenantByID(ctx, orgID); getErr == nil && existing != nil {
+			return existing, false, nil
+		}
+		logger.Errorf(ctx, "Failed to create workspace for Orion org %d: %v", orgID, err)
+		return nil, false, err
+	}
+	if created == nil {
+		return nil, false, errors.New("tenant service returned no workspace")
+	}
+
+	logger.Infof(ctx, "Provisioned Orion org workspace %d (%s)", created.ID, created.Name)
+	// The workspace carries its member-shared MCP endpoint from the start, so
+	// nobody has to create it after the first Orion sync.
+	s.provisionSharedMCPEndpoint(ctx, created)
+	s.modelSync.SyncTenantBackground(created.ID)
+	return created, true, nil
+}
+
+// attachOrionUserToTenant makes an active membership in the org workspace and
+// sets it as the account's home workspace. The first user of a freshly created
+// workspace becomes its Owner; later users join as Contributors, and an
+// existing membership is left untouched. Never delete a shared org workspace
+// when a later step fails: another user may already depend on it.
+func (s *userService) attachOrionUserToTenant(
+	ctx context.Context, user *types.User, tenantID uint64, tenantCreated bool,
+) (bool, error) {
+	if s.memberService == nil {
+		return false, errors.New("tenant member service unavailable")
+	}
+
+	membership, err := s.memberService.GetMembership(ctx, user.ID, tenantID)
+	if err != nil {
+		return false, err
+	}
+	if membership == nil {
+		role := types.TenantRoleContributor
+		if tenantCreated {
+			role = types.TenantRoleOwner
+		} else {
+			hasMembers, err := s.memberService.HasAnyMembers(ctx, tenantID)
+			if err != nil {
+				return false, err
+			}
+			if !hasMembers {
+				role = types.TenantRoleOwner
+			}
+		}
+		if _, err := s.memberService.AddMember(ctx, user.ID, tenantID, role, nil); err != nil {
+			// A concurrent login may have inserted the same membership.
+			if winner, getErr := s.memberService.GetMembership(ctx, user.ID, tenantID); getErr != nil || winner == nil {
+				return false, err
+			}
+		}
+	}
+
+	if user.TenantID == tenantID {
+		return false, nil
+	}
+	oldHome := user.TenantID
+	user.TenantID = tenantID
+	if user.Preferences.LastActiveTenantID != nil && *user.Preferences.LastActiveTenantID == oldHome {
+		user.Preferences.LastActiveTenantID = nil
+	}
+	if err := s.userRepo.UpdateUser(ctx, user); err != nil {
+		user.TenantID = oldHome
+		return false, err
+	}
+	return true, nil
 }
 
 // orionAvailableUsername returns the Orion username, disambiguated if the
@@ -232,20 +330,20 @@ func (s *userService) orionAvailableEmail(ctx context.Context, identity *orion.I
 		raw = strings.TrimSpace(*identity.Email)
 	}
 	if raw == "" {
-		return fmt.Sprintf("orion-%d@%s", identity.ID, orionPlaceholderEmailDomain), nil
+		return fmt.Sprintf("orion-%s@%s", identity.ID, orionPlaceholderEmailDomain), nil
 	}
 
-	candidates := []string{raw, withEmailTag(raw, strconv.FormatInt(identity.ID, 10))}
+	candidates := []string{raw, withEmailTag(raw, identity.ID)}
 	for _, candidate := range candidates {
 		existing, err := s.userRepo.GetUserByEmail(ctx, candidate)
 		if err != nil || existing == nil {
 			return candidate, nil
 		}
-		if existing.ID == strconv.FormatInt(identity.ID, 10) {
+		if existing.ID == identity.ID {
 			return candidate, nil
 		}
 	}
-	return "", fmt.Errorf("cannot resolve a unique email for Orion user %d", identity.ID)
+	return "", fmt.Errorf("cannot resolve a unique email for Orion user %s", identity.ID)
 }
 
 // withEmailTag inserts "+<tag>" into the local part of an address.

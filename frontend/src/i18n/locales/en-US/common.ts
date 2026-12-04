@@ -114,7 +114,7 @@ export default {
       },
       models: {
         title: 'Configure your models',
-        desc: 'A key step: add chat, embedding and other models in Model Management so knowledge bases and chat can work. Click "Add model" to get started.'
+        desc: 'A key step: add chat, embedding and other models in Model Management so knowledge bases work.'
       },
       done: {
         title: 'You are all set',

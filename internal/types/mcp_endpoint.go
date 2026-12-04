@@ -40,12 +40,36 @@ type MCPEndpoint struct {
 	Tools StringArray `json:"tools" gorm:"type:jsonb;not null;default:'[]'"`
 	// DefaultAgentID is the agent used by the ask tool when the caller does
 	// not name one. Empty falls back to the workspace's builtin agent.
-	DefaultAgentID     string         `json:"default_agent_id"      gorm:"type:varchar(36);not null;default:''"`
-	RateLimitPerMinute int            `json:"rate_limit_per_minute" gorm:"not null;default:60"`
-	LastUsedAt         *time.Time     `json:"last_used_at,omitempty"`
-	CreatedAt          time.Time      `json:"created_at"`
-	UpdatedAt          time.Time      `json:"updated_at"`
-	DeletedAt          gorm.DeletedAt `json:"deleted_at" gorm:"index"`
+	DefaultAgentID     string `json:"default_agent_id"      gorm:"type:varchar(36);not null;default:''"`
+	RateLimitPerMinute int    `json:"rate_limit_per_minute" gorm:"not null;default:60"`
+	// Shared marks the one tenant-wide endpoint served at /mcp. The row is a
+	// configuration carrier only: the workspace comes from the caller's Orion
+	// credential, it has no bearer token and is
+	// never authenticated by MCPEndpointAuth, because every call on that
+	// surface is authorized as an Orion user instead of as an endpoint.
+	Shared     bool           `json:"shared" gorm:"not null;default:false"`
+	LastUsedAt *time.Time     `json:"last_used_at,omitempty"`
+	CreatedAt  time.Time      `json:"created_at"`
+	UpdatedAt  time.Time      `json:"updated_at"`
+	DeletedAt  gorm.DeletedAt `json:"deleted_at" gorm:"index"`
+
+	// CallerSubject is a request-local identity used for rate limiting and
+	// ask-session ownership. It is never persisted; an empty value means the
+	// endpoint id is the subject, which is the historical behaviour.
+	CallerSubject string `json:"-" gorm:"-"`
+}
+
+// AccessSubject returns the rate-limit and ask-session subject for this
+// request. Endpoint-authenticated calls have no caller subject, so they keep
+// using the endpoint id; the shared surface sets a per-user subject.
+func (e *MCPEndpoint) AccessSubject() string {
+	if e == nil {
+		return ""
+	}
+	if subject := strings.TrimSpace(e.CallerSubject); subject != "" {
+		return subject
+	}
+	return e.ID
 }
 
 // TableName returns the storage table.

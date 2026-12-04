@@ -10,6 +10,7 @@ function setup(t: TestContext, options: {
   visible?: boolean
   entry?: 'sidebar' | 'launcher' | 'palette'
   settings?: boolean
+  hiddenGuideSteps?: string[]
 } = {}) {
   const saved = new Map<string, string>()
   const f = fixture(t, {
@@ -29,6 +30,7 @@ function setup(t: TestContext, options: {
   })
   const dependencies = {
     '@/config/contextualGuides': guides,
+    '@/config/uiVisibility': { HIDDEN_GUIDE_STEPS: new Set(options.hiddenGuideSteps ?? []) },
     '@/stores/assistant': { useAssistantStore: () => assistant },
     '@/stores/ui': { useUIStore: () => ui },
   }
@@ -144,4 +146,25 @@ test('manual replay cancels the scheduled upgrade prompt and unmount cancels pen
   t.mock.timers.tick(1000)
   assert.equal(pending.vm.active, false)
   assert.equal(f.saved.has(f.guides.ASSISTANT_ENTRY_GUIDE_KEY), false)
+})
+
+test('hidden assistant, agents and chat steps are left out of the full tour', async t => {
+  const f = setup(t, { newUser: true, hiddenGuideSteps: ['assistant', 'agents', 'chat'] })
+  const { vm } = f.mount()
+  t.mock.timers.tick(700)
+  assert.equal(vm.active, true)
+  assert.deepEqual(
+    Array.from(vm.steps, (step: any) => step.key),
+    ['welcome', 'knowledge', 'settings', 'models', 'done'],
+  )
+})
+
+test('a hidden assistant step skips the upgrade prompt instead of showing an empty tour', async t => {
+  const f = setup(t, { hiddenGuideSteps: ['assistant'] })
+  const { vm } = f.mount()
+  t.mock.timers.tick(2000)
+  await flush()
+  assert.equal(vm.active, false)
+  assert.equal(f.guides.isGlobalUserGuideDone(), true)
+  assert.equal(f.saved.get(f.guides.ASSISTANT_ENTRY_GUIDE_KEY), '1')
 })

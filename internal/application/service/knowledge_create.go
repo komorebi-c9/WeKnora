@@ -231,6 +231,11 @@ func (s *knowledgeService) createKnowledgeFromFile(ctx context.Context,
 		return nil, err
 	}
 
+	// The file is stored and the knowledge row exists: report the upload once.
+	// Parsing is asynchronous and does not change the fact that the upload
+	// succeeded.
+	publishOrionKnowledgeAudit(ctx, s.audit, types.AuditActionKnowledgeCreated, knowledge.Title)
+
 	// Enqueue document processing task to Asynq
 	logger.Info(ctx, "Enqueuing document processing task to Asynq")
 	enableMultimodelValue := eff.EnableMultimodel

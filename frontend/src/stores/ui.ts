@@ -23,7 +23,8 @@ export const useUIStore = defineStore('ui', {
     manualEditorInitialContent: '',
     manualEditorInitialStatus: 'draft' as 'draft' | 'publish',
     manualEditorOnSuccess: null as null | ((payload: { kbId: string; knowledgeId: string; status: 'draft' | 'publish' }) => void),
-    sidebarCollapsed: localStorage.getItem('sidebar_collapsed') === 'true',
+    // 默认收起：只有用户显式展开过（保存为 'false'）才保持展开。
+    sidebarCollapsed: localStorage.getItem('sidebar_collapsed') !== 'false',
     sidebarWidth: clampSidebarWidth(Number(localStorage.getItem('sidebar_width'))),
     sidebarResizing: false,
     sidebarBrowserStatus: localStorage.getItem('sidebar_browser_status') !== 'false',
@@ -163,9 +164,12 @@ export const useUIStore = defineStore('ui', {
       localStorage.setItem('sidebar_collapsed', 'true')
     },
 
-    expandSidebar() {
+    // 引导等程序化展开不应覆盖“默认收起”的偏好，传 persist: false 即可。
+    expandSidebar(options: { persist?: boolean } = {}) {
       this.sidebarCollapsed = false
-      localStorage.setItem('sidebar_collapsed', 'false')
+      if (options.persist !== false) {
+        localStorage.setItem('sidebar_collapsed', 'false')
+      }
     }
   }
 })

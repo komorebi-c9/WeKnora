@@ -37,8 +37,8 @@ func TestMeParsesIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Me() error = %v", err)
 	}
-	if id.ID != 100000001 {
-		t.Fatalf("identity = %+v, want id=100000001", id)
+	if id.ID != "100000001" || id.OrgID != 1 {
+		t.Fatalf("identity = %+v, want id=100000001 orgId=1", id)
 	}
 	if id.Username != "admin" {
 		t.Fatalf("username = %q, want admin", id.Username)
@@ -68,6 +68,9 @@ func TestMeAdminMayBeAbsent(t *testing.T) {
 	if id.IsAdmin != nil {
 		t.Fatalf("is_admin = %v, want nil so callers assume false", *id.IsAdmin)
 	}
+	if id.OrgID != 2 {
+		t.Fatalf("org_id = %d, want 2", id.OrgID)
+	}
 }
 
 func TestMeStatusMayBeAbsent(t *testing.T) {
@@ -84,24 +87,22 @@ func TestMeStatusMayBeAbsent(t *testing.T) {
 	if id.Status != nil {
 		t.Fatalf("status = %v, want nil so callers assume normal", *id.Status)
 	}
+	if id.OrgID != 2 {
+		t.Fatalf("org_id = %d, want 2", id.OrgID)
+	}
 }
 
-// TestMeIgnoresOrganisation proves the identity no longer depends on the
-// org fields: WeKnora builds a personal workspace per user, so a response
-// without orgId/orgName must still parse.
-func TestMeIgnoresOrganisation(t *testing.T) {
+// TestMeRequiresOrganisation proves a response without orgId cannot be
+// mapped onto a workspace: the org id is the tenant id, so it is required.
+func TestMeRequiresOrganisation(t *testing.T) {
 	t.Parallel()
 
 	client := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"code":200,"data":{"id":42,"username":"bob"}}`))
 	})
 
-	id, err := client.Me(context.Background(), NewCredential("a"))
-	if err != nil {
-		t.Fatalf("Me() error = %v", err)
-	}
-	if id.ID != 42 || id.Username != "bob" {
-		t.Fatalf("identity = %+v, want id=42 username=bob", id)
+	if _, err := client.Me(context.Background(), NewCredential("a")); !errors.Is(err, ErrUpstream) {
+		t.Fatalf("err = %v, want ErrUpstream", err)
 	}
 }
 
@@ -125,8 +126,8 @@ func TestMeParsesIAMMePayload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Me() error = %v", err)
 	}
-	if id.ID != 100000001 || id.Username != "admin" {
-		t.Fatalf("identity = %+v, want id=100000001 username=admin", id)
+	if id.ID != "100000001" || id.Username != "admin" || id.OrgID != 1 {
+		t.Fatalf("identity = %+v, want id=100000001 username=admin orgId=1", id)
 	}
 	if id.Email != nil || id.Avatar != nil {
 		t.Fatalf("email/avatar = %v/%v, want nil", id.Email, id.Avatar)
@@ -139,34 +140,63 @@ func TestMeParsesIAMMePayload(t *testing.T) {
 	}
 }
 
-// TestMeParsesStringUserID pins the current Orion contract: since
-// iam_user.id became a string primary key, /orion/v1/iam/me serialises it as
-// "100000001". Decoding it as a number used to fail the whole exchange.
+// TestMeParsesStringUserID pins the current Orion contract: iam_user.id is a
+// string primary key, and current builds emit UUIDs while older ones emitted
+// numeric strings. Both must be preserved verbatim, as must the legacy JSON
+// number form so pre-migration accounts keep matching.
 func TestMeParsesStringUserID(t *testing.T) {
 	t.Parallel()
 
+	const uuidID = "971e91c084214d12929b44ca0bb9c5f9"
+	for _, tc := range []struct {
+		rawID string
+		want  string
+	}{
+		{`"100000001"`, "100000001"},
+		{`"` + uuidID + `"`, uuidID},
+		{`7`, "7"},
+	} {
+		client := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte(`{"code":200,"message":"成功","data":{"id":` + tc.rawID + `,
+				"orgId":1,"orgName":"默认机构","name":"管理员","username":"admin",
+				"mobile":null,"avatar":null,"myInviteCode":null,"email":null,
+				"hasPassword":true,"isAdmin":true,"roles":[],"permissions":[]}}`))
+		})
+
+		id, err := client.Me(context.Background(), NewCredential("a"))
+		if err != nil {
+			t.Fatalf("id=%s: Me() error = %v", tc.rawID, err)
+		}
+		if id.ID != tc.want || id.Username != "admin" {
+			t.Fatalf("id=%s: identity = %+v, want id=%s username=admin", tc.rawID, id, tc.want)
+		}
+	}
+}
+
+// TestMeParsesStringOrgID covers the same id-shape drift for orgId: Orion may
+// serialise either id as a decimal string, and both must map to the same tenant.
+func TestMeParsesStringOrgID(t *testing.T) {
+	t.Parallel()
+
 	client := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"code":200,"message":"成功","data":{"id":"100000001",
-			"orgId":1,"orgName":"默认机构","name":"管理员","username":"admin",
-			"mobile":null,"avatar":null,"myInviteCode":null,"email":null,
-			"hasPassword":true,"isAdmin":true,"roles":[],"permissions":[]}}`))
+		_, _ = w.Write([]byte(`{"code":200,"data":{"id":7,"orgId":"12345","username":"bob"}}`))
 	})
 
 	id, err := client.Me(context.Background(), NewCredential("a"))
 	if err != nil {
 		t.Fatalf("Me() error = %v", err)
 	}
-	if id.ID != 100000001 || id.Username != "admin" {
-		t.Fatalf("identity = %+v, want id=100000001 username=admin", id)
+	if id.OrgID != 12345 {
+		t.Fatalf("org_id = %d, want 12345", id.OrgID)
 	}
 }
 
-func TestMeRejectsNonNumericUserID(t *testing.T) {
+func TestMeRejectsInvalidUserID(t *testing.T) {
 	t.Parallel()
 
-	for _, raw := range []string{`"abc"`, `true`, `""`} {
+	for _, raw := range []string{`true`, `{}`, `""`, `0`} {
 		client := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
-			_, _ = w.Write([]byte(`{"code":200,"data":{"id":` + raw + `,"username":"bob"}}`))
+			_, _ = w.Write([]byte(`{"code":200,"data":{"id":` + raw + `,"orgId":1,"username":"bob"}}`))
 		})
 		if _, err := client.Me(context.Background(), NewCredential("a")); !errors.Is(err, ErrUpstream) {
 			t.Fatalf("id=%s: err = %v, want ErrUpstream", raw, err)
@@ -214,7 +244,16 @@ func TestMeMapsUpstreamFailures(t *testing.T) {
 
 	t.Run("identity without user id", func(t *testing.T) {
 		client := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
-			_, _ = w.Write([]byte(`{"code":200,"data":{"username":"bob"}}`))
+			_, _ = w.Write([]byte(`{"code":200,"data":{"orgId":1,"username":"bob"}}`))
+		})
+		if _, err := client.Me(context.Background(), NewCredential("a")); !errors.Is(err, ErrUpstream) {
+			t.Fatalf("err = %v, want ErrUpstream", err)
+		}
+	})
+
+	t.Run("identity without org id", func(t *testing.T) {
+		client := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte(`{"code":200,"data":{"id":7,"username":"bob"}}`))
 		})
 		if _, err := client.Me(context.Background(), NewCredential("a")); !errors.Is(err, ErrUpstream) {
 			t.Fatalf("err = %v, want ErrUpstream", err)
@@ -299,7 +338,7 @@ func TestMeSendsAPIKeyAsNSAPIKEY(t *testing.T) {
 		gotKey = r.Header.Get(apiKeyHeader)
 		gotSK = r.Header.Get(apiKeyHeaderSK)
 		gotToken = r.Header.Get("NS-TOKEN")
-		_, _ = w.Write([]byte(`{"code":200,"data":{"id":5,"username":"sk-owner"}}`))
+		_, _ = w.Write([]byte(`{"code":200,"data":{"id":5,"orgId":1,"username":"sk-owner"}}`))
 	})
 
 	id, err := client.Me(context.Background(), NewCredential("sk-license"))
@@ -315,7 +354,7 @@ func TestMeSendsAPIKeyAsNSAPIKEY(t *testing.T) {
 	if gotToken != "" {
 		t.Fatalf("NS-TOKEN header = %q, want it left unset for an SK", gotToken)
 	}
-	if id.ID != 5 || id.Username != "sk-owner" {
+	if id.ID != "5" || id.Username != "sk-owner" {
 		t.Fatalf("identity = %+v, want id=5 username=sk-owner", id)
 	}
 }
@@ -330,7 +369,7 @@ func TestMeSendsTokenAsNSTOKEN(t *testing.T) {
 		gotKey = r.Header.Get(apiKeyHeader)
 		gotSK = r.Header.Get(apiKeyHeaderSK)
 		gotToken = r.Header.Get("NS-TOKEN")
-		_, _ = w.Write([]byte(`{"code":200,"data":{"id":6,"username":"token-owner"}}`))
+		_, _ = w.Write([]byte(`{"code":200,"data":{"id":6,"orgId":1,"username":"token-owner"}}`))
 	})
 
 	if _, err := client.Me(context.Background(), NewCredential("eyJhbGciOi.token.sig")); err != nil {

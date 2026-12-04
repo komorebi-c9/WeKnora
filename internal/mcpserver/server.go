@@ -179,7 +179,7 @@ func (s *Server) guardTool(next server.ToolHandlerFunc) server.ToolHandlerFunc {
 		if !ep.HasTool(req.Params.Name) {
 			return mcp.NewToolResultErrorf("tool %q is not enabled on this endpoint", req.Params.Name), nil
 		}
-		if !s.limiter.Allow(ctx, ep.ID, ep.RateLimitPerMinute) {
+		if !s.limiter.Allow(ctx, ep.AccessSubject(), ep.RateLimitPerMinute) {
 			return mcp.NewToolResultError("rate limit exceeded for this endpoint, retry shortly"), nil
 		}
 		s.touchLastUsed(ctx, ep.ID)

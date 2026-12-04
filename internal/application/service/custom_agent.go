@@ -1153,7 +1153,13 @@ func (s *customAgentService) readableSuggestionKnowledgeIDs(ctx context.Context,
 		if err != nil || knowledge == nil {
 			continue
 		}
-		ok, err := permissions.Check(knowledge.KnowledgeBaseID, knowledge.TenantID, types.OrgRoleViewer)
+		creatorID := ""
+		if s.kbService != nil {
+			if kb, kbErr := s.kbService.GetKnowledgeBaseByIDOnly(ctx, knowledge.KnowledgeBaseID); kbErr == nil && kb != nil {
+				creatorID = kb.CreatorID
+			}
+		}
+		ok, err := permissions.Check(knowledge.KnowledgeBaseID, knowledge.TenantID, types.OrgRoleViewer, creatorID)
 		if err == nil && ok {
 			readable = append(readable, id)
 		}
@@ -1230,7 +1236,7 @@ func (s *customAgentService) groupKBIDsByEffectiveTenant(
 		if kb == nil {
 			continue
 		}
-		ok, err := permissions.Check(kbID, kb.TenantID, types.OrgRoleViewer)
+		ok, err := permissions.Check(kbID, kb.TenantID, types.OrgRoleViewer, kb.CreatorID)
 		if err != nil || !ok {
 			continue
 		}

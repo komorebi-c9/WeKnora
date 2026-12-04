@@ -42,6 +42,7 @@ type RouterParams struct {
 	ModelService                 interfaces.ModelService
 	EvaluationService            interfaces.EvaluationService
 	KBShareService               interfaces.KBShareService
+	KBUserGrantService           interfaces.KBUserGrantService
 	AgentShareService            interfaces.AgentShareService
 	KBHandler                    *handler.KnowledgeBaseHandler
 	GraphSearchHandler           *handler.GraphSearchHandler
@@ -134,6 +135,9 @@ func NewRouter(params RouterParams) *gin.Engine {
 			// Streamable HTTP MCP clients running in a browser send these on
 			// the /mcp/:endpoint_id surface.
 			"MCP-Protocol-Version", "Mcp-Method", "Mcp-Name", "Mcp-Session-Id", "Last-Event-ID",
+			// The shared /mcp surface authenticates with the
+			// caller's Orion NS-SK; accept every spelling Orion has used.
+			"NS-SK", "NS-APIKEY", "X-Orion-Api-Key",
 		},
 		ExposeHeaders:    []string{"Content-Length", "Access-Control-Allow-Origin", "Mcp-Session-Id"},
 		AllowCredentials: true,
@@ -194,7 +198,17 @@ func NewRouter(params RouterParams) *gin.Engine {
 
 	// Workspace MCP server surface (/mcp/:endpoint_id): bearer-token auth per
 	// endpoint, so it must precede the global Auth middleware.
-	RegisterMCPServerRoutes(r, params.MCPServer, params.MCPEndpointService, params.TenantService)
+	RegisterMCPServerRoutes(
+		r,
+		params.MCPServer,
+		params.MCPEndpointService,
+		params.TenantService,
+		params.UserService,
+		params.TenantMemberService,
+		params.KBService,
+		params.KBUserGrantService,
+		params.Config,
+	)
 
 	// Short-lived capability URLs for IM and other clients that cannot attach
 	// WeKnora authentication headers.
@@ -252,6 +266,7 @@ func NewRouter(params RouterParams) *gin.Engine {
 			params.KnowledgeService,
 			params.ChunkService,
 			params.KBShareService,
+			params.KBUserGrantService,
 			params.AgentShareService,
 		)
 
@@ -261,6 +276,9 @@ func NewRouter(params RouterParams) *gin.Engine {
 		// apiKeyGroup helpers. Must be attached BEFORE the Register* calls
 		// so that sub-groups inherit it.
 		v1.Use(rbacGuards.apiKeyAuthorizer.Middleware())
+		// Intra-tenant KB grants are request-local authorization context,
+		// consumed by access.ResolveKB, KBPermissions and service reads.
+		v1.Use(middleware.KBUserGrantProvider(params.KBUserGrantService))
 
 		RegisterAuthRoutes(v1, params.AuthHandler, rbacGuards, params.Config)
 		RegisterTenantRoutes(v1, params.TenantHandler, params.TenantMemberHandler, params.TenantInvitationHandler, params.AuditLogHandler, rbacGuards)

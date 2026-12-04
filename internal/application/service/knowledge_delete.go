@@ -668,6 +668,11 @@ func (s *knowledgeService) executeKnowledgeDelete(plan *knowledgeDeletePlan, sin
 			details["knowledge_ids"] = knowledgeIDs
 		}
 		kbActivityAppendSampleTitles(details, titles...)
+		// One Orion log per deleted document, including batch deletes where
+		// the local activity row keeps only a bounded sample of titles.
+		for _, knowledge := range knowledges {
+			publishOrionKnowledgeAudit(ctx, s.audit, types.AuditActionKnowledgeDeleted, knowledge.Title)
+		}
 		if single {
 			knowledge := knowledges[0]
 			recordKBActivity(ctx, s.audit, tenantInfo.ID, kbID, types.AuditActionKnowledgeDeleted,

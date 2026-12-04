@@ -3,6 +3,7 @@ package router
 import (
 	"net/http"
 
+	"github.com/Tencent/WeKnora/internal/config"
 	"github.com/Tencent/WeKnora/internal/handler"
 	"github.com/Tencent/WeKnora/internal/mcpserver"
 	"github.com/Tencent/WeKnora/internal/middleware"
@@ -28,21 +29,44 @@ func RegisterMCPEndpointRoutes(r *gin.RouterGroup, h *handler.MCPEndpointHandler
 	grp.POST("/:endpoint_id/rotate-token", g.Admin(), h.RotateMCPEndpointToken)
 }
 
-// RegisterMCPServerRoutes mounts the public MCP server surface at
-// /mcp/:endpoint_id. It carries its own bearer-token auth and is registered
-// before the global Auth middleware, like the embed public routes.
+// RegisterMCPServerRoutes mounts the public MCP server surface. Both routes
+// carry their own auth and are registered before the global Auth middleware,
+// like the embed public routes:
+//   - /mcp is the shared surface, authenticated per caller by the caller's own
+//     Orion API key (NS-SK header or Authorization bearer). The workspace is
+//     derived from the credential, so the URL carries no tenant id;
+//   - /mcp/:endpoint_id is the historical endpoint surface, authenticated by
+//     that endpoint's mcp_ token.
+//
+// Both surfaces share one mcpserver.Server; the request context decides which
+// endpoint configuration and knowledge-base scope each call sees.
 func RegisterMCPServerRoutes(
 	r *gin.Engine,
 	srv *mcpserver.Server,
 	endpointService interfaces.MCPEndpointService,
 	tenantService interfaces.TenantService,
+	userService interfaces.UserService,
+	memberService interfaces.TenantMemberService,
+	kbService interfaces.KnowledgeBaseService,
+	kbUserGrantService interfaces.KBUserGrantService,
+	cfg *config.Config,
 ) {
 	if srv == nil || endpointService == nil {
 		return
 	}
 	h := gin.WrapH(srv.Handler())
-	auth := middleware.MCPEndpointAuth(endpointService, tenantService)
+	endpointAuth := middleware.MCPEndpointAuth(endpointService, tenantService)
+	orionAuth := middleware.MCPOrionAuth(
+		userService,
+		memberService,
+		tenantService,
+		endpointService,
+		kbService,
+		kbUserGrantService,
+		cfg,
+	)
 	for _, method := range []string{http.MethodPost, http.MethodGet, http.MethodDelete} {
-		r.Handle(method, handler.MCPEndpointPath+":endpoint_id", auth, h)
+		r.Handle(method, handler.MCPSharedEndpointPath, orionAuth, h)
+		r.Handle(method, handler.MCPEndpointPath+":endpoint_id", endpointAuth, h)
 	}
 }

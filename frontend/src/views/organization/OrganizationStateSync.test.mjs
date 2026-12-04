@@ -45,10 +45,11 @@ test('organization settings writes use store actions', () => {
   }
 })
 
-test('knowledge base and agent share editors use store actions', () => {
-  assert.match(kbShareSource, /orgStore\.shareKnowledgeBase\(/)
-  assert.match(kbShareSource, /orgStore\.unshareKnowledgeBase\(/)
-  assert.match(kbShareSource, /orgStore\.changeKnowledgeBaseSharePermission\(/)
+test('KB share editor uses user grants and agent share editor uses store actions', () => {
+  assert.match(kbShareSource, /createKBUserGrant\(/)
+  assert.match(kbShareSource, /deleteKBUserGrant\(/)
+  assert.match(kbShareSource, /updateKBUserGrant\(/)
+  assert.doesNotMatch(kbShareSource, /orgStore\.shareKnowledgeBase\(/)
   assert.match(agentShareSource, /orgStore\.shareAgent\(/)
   assert.match(agentShareSource, /orgStore\.unshareAgent\(/)
 })

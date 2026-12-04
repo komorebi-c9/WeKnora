@@ -260,7 +260,7 @@ func (s *Server) resolveAskKnowledgeBases(
 func (s *Server) resolveAskSession(
 	ctx context.Context, ep *types.MCPEndpoint, sessionID, question string,
 ) (*types.Session, error) {
-	ownerID := types.MCPEndpointPrincipal(ep.TenantID, ep.ID).StorageID()
+	ownerID := types.MCPEndpointPrincipal(ep.TenantID, ep.AccessSubject()).StorageID()
 	if sessionID = strings.TrimSpace(sessionID); sessionID != "" {
 		session, err := s.sessionService.GetSessionByID(ctx, ep.TenantID, sessionID)
 		if err != nil || session == nil || session.UserID != ownerID {

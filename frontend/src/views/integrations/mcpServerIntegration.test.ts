@@ -3,11 +3,15 @@ import test from 'node:test'
 import {
   buildClaudeCodeCommand,
   buildHttpClientSnippet,
+  buildSharedClaudeCodeCommand,
+  buildSharedHttpClientSnippet,
+  buildSharedVsCodeClientSnippet,
   buildVsCodeClientSnippet,
   buildMcpEndpointUrl,
   buildStdioBridgeSnippet,
   groupTools,
   mcpServerKey,
+  MCP_ORION_SK_PLACEHOLDER,
   MCP_TOKEN_PLACEHOLDER,
 } from './mcpServerIntegration'
 
@@ -45,6 +49,32 @@ test('claude code command uses the http transport', () => {
     buildClaudeCodeCommand('Docs', 'https://h/mcp/1', 'mcp_t'),
     'claude mcp add --transport http lolr-docs https://h/mcp/1 --header "Authorization: Bearer mcp_t"',
   )
+})
+
+test('shared snippets authenticate with the caller\'s Orion key as a bearer token', () => {
+  const http = JSON.parse(buildSharedHttpClientSnippet('Docs', 'https://h/mcp'))
+  assert.deepEqual(http, {
+    mcpServers: {
+      'lolr-docs': { url: 'https://h/mcp', headers: { Authorization: `Bearer ${MCP_ORION_SK_PLACEHOLDER}` } },
+    },
+  })
+
+  const vscode = JSON.parse(buildSharedVsCodeClientSnippet('共用端點', 'https://h/mcp', 'tenant-42'))
+  assert.deepEqual(vscode, {
+    servers: {
+      'lolr-tenant42': {
+        type: 'http',
+        url: 'https://h/mcp',
+        headers: { Authorization: `Bearer ${MCP_ORION_SK_PLACEHOLDER}` },
+      },
+    },
+  })
+
+  assert.equal(
+    buildSharedClaudeCodeCommand('Docs', 'https://h/mcp'),
+    `claude mcp add --transport http lolr-docs https://h/mcp --header "Authorization: Bearer ${MCP_ORION_SK_PLACEHOLDER}"`,
+  )
+  assert.equal(buildSharedHttpClientSnippet('Docs', 'https://h/mcp').includes('NS-SK'), false)
 })
 
 test('groupTools keeps backend order and drops empty groups', () => {

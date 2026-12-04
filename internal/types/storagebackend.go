@@ -4,6 +4,7 @@ import (
 	"database/sql/driver"
 	"encoding/json"
 	"fmt"
+	"log"
 	"os"
 	"path"
 	"strings"
@@ -134,16 +135,23 @@ func (c *StorageBackendConfig) Scan(value interface{}) error {
 	if err := json.Unmarshal(b, c); err != nil {
 		return err
 	}
-	accessKey, err := utils.DecryptStoredSecret(c.AccessKeyID)
-	if err != nil {
-		return fmt.Errorf("decrypt storage backend access key: %w", err)
+	// GORM Scan loads whole rows: a single rotated/removed SYSTEM_AES_KEY must
+	// not make list endpoints and startup migrations fail. Blank the unusable
+	// credential so the UI can render the backend and the operator can re-enter
+	// it; any upstream call then fails with "missing credential" instead of
+	// sending ciphertext.
+	if accessKey, ok := utils.DecryptStoredSecretLenient(c.AccessKeyID); ok {
+		c.AccessKeyID = accessKey
+	} else {
+		log.Printf("[crypto] storage backend access_key_id: decrypt failed (SYSTEM_AES_KEY missing/rotated?), treating as unconfigured")
+		c.AccessKeyID = ""
 	}
-	secretKey, err := utils.DecryptStoredSecret(c.SecretAccessKey)
-	if err != nil {
-		return fmt.Errorf("decrypt storage backend secret key: %w", err)
+	if secretKey, ok := utils.DecryptStoredSecretLenient(c.SecretAccessKey); ok {
+		c.SecretAccessKey = secretKey
+	} else {
+		log.Printf("[crypto] storage backend secret_access_key: decrypt failed (SYSTEM_AES_KEY missing/rotated?), treating as unconfigured")
+		c.SecretAccessKey = ""
 	}
-	c.AccessKeyID = accessKey
-	c.SecretAccessKey = secretKey
 	return nil
 }
 

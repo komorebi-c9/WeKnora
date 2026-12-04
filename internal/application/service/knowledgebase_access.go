@@ -32,7 +32,8 @@ func kbWritableIDs(
 	ctx context.Context, shares access.KBShareLookup, targets types.SearchTargets, roleEnforced bool,
 ) []string {
 	caller := types.CallerFromContext(ctx)
-	if scope, ok := types.TenantAPIKeyScopeFromContext(ctx); ok {
+	scope, hasAPIKeyScope := types.TenantAPIKeyScopeFromContext(ctx)
+	if hasAPIKeyScope {
 		if !scope.FullAccess && !scope.HasCapability(types.APIKeyCapabilityIngest) {
 			return nil
 		}
@@ -42,7 +43,7 @@ func kbWritableIDs(
 	if caller.UserID == "" {
 		shares = nil
 	}
-	permissions := access.NewKBSharePermissions(ctx, shares, caller.TenantID, caller.Role)
+	permissions := access.NewKBPermissions(ctx, shares)
 	seen := make(map[string]bool, len(targets))
 	var ids []string
 	for _, target := range targets {
@@ -50,9 +51,20 @@ func kbWritableIDs(
 			continue
 		}
 		seen[target.KnowledgeBaseID] = true
-		writable := caller.TenantID != 0 && target.TenantID == caller.TenantID
-		if !writable {
-			writable, _ = permissions.Check(target.KnowledgeBaseID, types.OrgRoleEditor)
+		writable := false
+		switch {
+		case hasAPIKeyScope:
+			// A scoped API key acts on tenant-level authority: the capability
+			// checked above replaces the caller role, while its KB allow-list
+			// still narrows the targets.
+			writable = caller.TenantID != 0 && target.TenantID == caller.TenantID &&
+				types.AuthorizeTenantAPIKeyKnowledgeBases(ctx, target.KnowledgeBaseID) == nil
+		case target.TenantID == caller.TenantID && !access.HasKBUserGrantLookup(ctx):
+			// Legacy tenant-level behavior when no user ACL context exists.
+			writable = !roleEnforced || caller.Role.HasPermission(types.TenantRoleContributor)
+		default:
+			checked, err := permissions.Check(target.KnowledgeBaseID, target.TenantID, types.OrgRoleEditor)
+			writable = err == nil && checked
 		}
 		if writable {
 			ids = append(ids, target.KnowledgeBaseID)
@@ -63,7 +75,7 @@ func kbWritableIDs(
 
 func resolveKBReadTenant(ctx context.Context, kb *types.KnowledgeBase, shares access.KBShareLookup) (uint64, error) {
 	if kb != nil {
-		allowed, err := kbReadPermissions(ctx, shares).Check(kb.ID, kb.TenantID, types.OrgRoleViewer)
+		allowed, err := kbReadPermissions(ctx, shares).Check(kb.ID, kb.TenantID, types.OrgRoleViewer, kb.CreatorID)
 		if err == nil && allowed {
 			return kb.TenantID, nil
 		}

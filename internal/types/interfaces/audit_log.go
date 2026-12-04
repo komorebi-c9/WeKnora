@@ -75,3 +75,14 @@ type AuditLogService interface {
 	// Returns rows deleted; transient repo errors propagate.
 	Purge(ctx context.Context, retentionDays int) (int64, error)
 }
+
+// OrionAuditPublisher is an optional capability of AuditLogService: when the
+// deployment is wired to Orion, the audit service also mirrors knowledge-base
+// mutations to Orion's audit-log API. It is deliberately separate from
+// AuditLogService so test doubles and non-Orion deployments do not need a
+// no-op implementation; callers type-assert and skip when absent.
+type OrionAuditPublisher interface {
+	// PublishKnowledgeAudit mirrors one knowledge-base lifecycle event. The
+	// implementation is best-effort and must not block the caller.
+	PublishKnowledgeAudit(ctx context.Context, action types.AuditAction, targetName string)
+}

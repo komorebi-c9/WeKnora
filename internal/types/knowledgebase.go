@@ -154,6 +154,9 @@ type KnowledgeBase struct {
 	// 仅在列表场景由 handler 批量回填，不落库；为空表示创建者无法解析（用户已删除、
 	// CreatorID 为空的老数据等）。前端用它在卡片来源徽章上做 mine vs workspace 的二分。
 	CreatorName string `yaml:"-"                       json:"creator_name,omitempty"  gorm:"-"`
+	// Per-user ACL projection for the main KB list. Not stored in the database.
+	MyPermission string `yaml:"-" json:"my_permission,omitempty" gorm:"-"`
+	Visibility   string `yaml:"-" json:"visibility,omitempty" gorm:"-"`
 }
 
 // KnowledgeBaseConfig represents the knowledge base configuration

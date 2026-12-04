@@ -247,7 +247,7 @@
                       </div>
                     </t-tooltip>
                     <t-tooltip v-if="kb.share_count && kb.share_count > 0"
-                      :content="$t('knowledgeList.sharedToOrgs', { count: kb.share_count })" placement="top">
+                      :content="$t('knowledgeList.sharedToMembers', { count: kb.share_count })" placement="top">
                       <div class="feature-badge shared">
                         <t-icon name="share" size="14px" />
                       </div>
@@ -480,7 +480,7 @@
                     </t-tooltip>
                     <!-- 共享状态图标 -->
                     <t-tooltip v-if="(kb.share_count ?? 0) > 0"
-                      :content="$t('knowledgeList.sharedToOrgs', { count: kb.share_count ?? 0 })" placement="top">
+                      :content="$t('knowledgeList.sharedToMembers', { count: kb.share_count ?? 0 })" placement="top">
                       <div class="feature-badge shared">
                         <t-icon name="share" size="14px" />
                       </div>
@@ -981,7 +981,7 @@ const kbRecentsCount = computed(() => recentsList.value.length)
 // 用 share-level permission（不是空间角色）做判断——跨空间拿到 viewer 的，
 // 即便我在本空间是 owner 也确实改不动那个 KB；反过来跨空间拿到 editor 的，
 // 哪怕我在本空间是 contributor 也确实能改。
-const EDITABLE_PERMS = new Set(['admin', 'editor'])
+const EDITABLE_PERMS = new Set(['admin', 'editor', 'owner'])
 function isSharedKbEditable(perm: string | undefined): boolean {
   return !!perm && EDITABLE_PERMS.has(perm)
 }
@@ -1101,9 +1101,18 @@ const unsearchedFilteredKnowledgeBases = computed(() => {
   // ≥2 entries (#795). mergeAllScopeKnowledgeBases de-duplicates by KB id
   // (owned wins; most-privileged share kept) while preserving the existing
   // pinned → mine → teammate → shared(editable-first) ordering.
+  const intraTenantShared = (kbs.value as any[])
+    .filter(kb => kb.visibility === 'shared')
+    .map(kb => ({
+      knowledge_base: kb,
+      permission: kb.my_permission || 'viewer',
+      shared_at: kb.created_at || '',
+      share_id: `user-grant-${kb.id}`,
+    }))
+  const ownedForMerge = (kbs.value as any[]).filter(kb => kb.visibility !== 'shared')
   const merged = mergeAllScopeKnowledgeBases(
-    kbs.value as unknown as OwnedKnowledgeBase[],
-    sharedKbs.value as unknown as SharedKnowledgeBaseLike[],
+    ownedForMerge as unknown as OwnedKnowledgeBase[],
+    [...intraTenantShared, ...sharedKbs.value] as unknown as SharedKnowledgeBaseLike[],
     authStore.user?.id,
   ) as unknown as Array<(KB & { isMine: true }) | (SharedKnowledgeBase['knowledge_base'] & { isMine: false; permission: string; shared_at: string; share_id: string } & any)>
   return sortResourcesWithinGroups(

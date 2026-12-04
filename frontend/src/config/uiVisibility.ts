@@ -7,9 +7,10 @@
  *      → ./settingsAccess.ts 的 HIDDEN_SETTINGS_NAV_KEYS（本文件已 re-export）
  *      → 可填分组 key 隐藏整组，或分区 key 隐藏组内单项；对照表见该文件注释
  *
- *   ② 头像下拉菜单
+ *   ② 头像下拉菜单 / 左下角状态区
  *      → ../components/UserMenu.vue 的 HIDDEN_USER_MENU_ITEMS
- *      → 可用 key：help（帮助与文档）、github（GitHub）、logout（退出登录）
+ *      → 可用 key：identity（身份行）、tenant（空间面板）、notify（通知铃铛）、
+ *        help（帮助与文档）、github（GitHub）、logout（退出登录）
  *
  *   ③ 左侧栏入口
  *      → 本文件的 HIDDEN_SIDEBAR_ITEMS / HIDDEN_SIDEBAR_MENU_PATHS
@@ -23,6 +24,13 @@
  *   ⑥ 知识库配置分区（知识库设置 / 新建知识库 / 上传确认）
  *      → 本文件的 HIDDEN_KB_CONFIG_SECTION_KEYS
  *      → 支持 graph（知识图谱配置）
+ *
+ *   ⑦ 新手引导步骤
+ *      → 本文件的 HIDDEN_GUIDE_STEPS
+ *
+ *   ⑧ 知识库信息卡的行
+ *      → 本文件的 HIDDEN_KB_INFO_ROWS
+ *      → 支持 source（来源）
  *
  * 往对应集合里加 key 即隐藏，删掉即恢复。
  */
@@ -70,6 +78,7 @@ export const HIDDEN_SIDEBAR_MENU_PATHS = new Set<string>([
   'toolbox',
   'creatChat',
   'automations',
+  'organizations',
 ])
 
 /**
@@ -124,3 +133,55 @@ export const HIDDEN_TENANT_MEMBER_ACTIONS = new Set<HiddenTenantMemberActionKey>
   'invite',
   'share-link',
 ])
+
+/**
+ * 新手引导（../components/NewUserGuide.vue 的 steps）里要跳过的步骤。
+ * 加进来即从引导中移除，删掉即恢复；步骤总数与进度点同步减少。
+ *
+ *   assistant → 「认识 LoLR Knowledge 助手」
+ *               （助手入口已随 HIDDEN_SIDEBAR_ITEMS 隐藏，引导里也不再介绍它）
+ *   agents    → 「打造专属智能体」
+ *               （左侧栏已随 HIDDEN_SIDEBAR_MENU_PATHS 隐藏「智能体」）
+ *   chat      → 「发起智能对话」
+ *               （左侧栏已随 HIDDEN_SIDEBAR_MENU_PATHS 隐藏「新对话」）
+ */
+export const HIDDEN_GUIDE_STEP_KEYS = ['assistant', 'agents', 'chat'] as const
+
+export type HiddenGuideStepKey = (typeof HIDDEN_GUIDE_STEP_KEYS)[number]
+
+/** 当前跳过：助手介绍、智能体、智能对话。删掉对应 key 即可恢复。 */
+export const HIDDEN_GUIDE_STEPS = new Set<HiddenGuideStepKey>(['assistant', 'agents', 'chat'])
+
+/**
+ * 知识库信息卡（../components/KBInfoPopover.vue 的「访问」分区）里要隐藏的行。
+ * 加进来即不渲染该行，删掉即恢复；只影响展示，不改后端权限。
+ *
+ *   source → 「来源：智能体可访问（通过共享智能体可见）」
+ */
+export const HIDDEN_KB_INFO_ROW_KEYS = ['source'] as const
+
+export type HiddenKBInfoRowKey = (typeof HIDDEN_KB_INFO_ROW_KEYS)[number]
+
+/** 当前隐藏：来源行。删掉 'source' 即可恢复。 */
+export const HIDDEN_KB_INFO_ROWS = new Set<HiddenKBInfoRowKey>(['source'])
+
+/**
+ * 知识库「活动记录」标题行右侧的助手动作按钮
+ * （../views/knowledge/settings/KnowledgeBaseActivitySettings.vue）。
+ * true 即不渲染，改回 false 即恢复；只影响展示，助手面板与接口不受影响。
+ */
+export const HIDDEN_ACTIVITY_ASSISTANT_ACTION = true
+
+/**
+ * 文件详情抽屉（../components/doc-content.vue）标题栏右侧的助手动作按钮
+ * （位于下载、处理链路按钮之后）。
+ * true 即不渲染，改回 false 即恢复；只影响展示，助手面板与接口不受影响。
+ */
+export const HIDDEN_FILE_DETAIL_ASSISTANT_ACTION = true
+
+/**
+ * 知识库文件列表批量操作栏（../views/knowledge/KnowledgeBase.vue）里的
+ * 「处理所选」助手动作按钮。
+ * true 即不渲染，改回 false 即恢复；只影响展示，助手面板与接口不受影响。
+ */
+export const HIDDEN_BATCH_ASSISTANT_ACTION = true

@@ -76,18 +76,34 @@ func NewKBPermissions(ctx context.Context, shares KBShareLookup) *KBPermissions 
 }
 
 // Check combines caller ownership, exact grants and organization sharing.
-func (p *KBPermissions) Check(kbID string, ownerTenantID uint64, required types.OrgMemberRole) (bool, error) {
+func (p *KBPermissions) Check(kbID string, ownerTenantID uint64, required types.OrgMemberRole, creatorID ...string) (bool, error) {
 	if kbID == "" || ownerTenantID == 0 || !required.IsValid() {
 		return false, nil
 	}
 	if err := types.AuthorizeTenantAPIKeyKnowledgeBases(p.ctx, kbID); err != nil {
 		return false, err
 	}
-	if (p.caller.TenantID == ownerTenantID && required == types.OrgRoleViewer) ||
-		HasKBGrant(p.ctx, kbID, ownerTenantID, required) {
+	if HasKBGrant(p.ctx, kbID, ownerTenantID, required) {
 		return true, nil
 	}
-	if p.caller.TenantID == 0 || p.caller.TenantID == ownerTenantID {
+	if p.caller.TenantID == ownerTenantID {
+		creator := ""
+		if len(creatorID) > 0 {
+			creator = creatorID[0]
+		}
+		kb := &types.KnowledgeBase{ID: kbID, TenantID: ownerTenantID, CreatorID: creator}
+		permission := localKBPermission(p.ctx, p.caller, kb)
+		if !permission.IsValid() {
+			return false, nil
+		}
+		if required == types.OrgRoleViewer {
+			return true, nil
+		}
+		// Write/admin checks need an explicit user grant; the legacy
+		// same-tenant shortcut only ever granted read access here.
+		return kbUserGrantLookup(p.ctx) != nil && permission.HasPermission(required), nil
+	}
+	if p.caller.TenantID == 0 {
 		return false, nil
 	}
 	return p.shares.Check(kbID, required)

@@ -59,7 +59,7 @@ export type MergedKnowledgeBase =
 // Permissions that grant write access. Mirrors EDITABLE_PERMS in
 // KnowledgeBaseList.vue — kept local so this module stays free of any
 // component/store imports and remains trivially unit-testable.
-const EDITABLE_PERMS = new Set(['admin', 'editor']);
+const EDITABLE_PERMS = new Set(['admin', 'editor', 'owner']);
 
 export function isSharedKbEditable(perm: string | undefined): boolean {
   return !!perm && EDITABLE_PERMS.has(perm);
@@ -67,7 +67,7 @@ export function isSharedKbEditable(perm: string | undefined): boolean {
 
 // Higher rank = more privileged. Unknown permissions rank lowest so they
 // never shadow a real grant when collapsing duplicate shares.
-const PERMISSION_RANK: Record<string, number> = { admin: 3, editor: 2, viewer: 1 };
+const PERMISSION_RANK: Record<string, number> = { admin: 3, owner: 3, editor: 2, viewer: 1 };
 
 function permissionRank(perm: string | undefined): number {
   return (perm && PERMISSION_RANK[perm]) || 0;

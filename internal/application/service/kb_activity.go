@@ -98,6 +98,20 @@ func withKBActivitySuppressed(ctx context.Context) context.Context {
 	return context.WithValue(ctx, kbActivitySuppressedContextKey{}, true)
 }
 
+// publishOrionKnowledgeAudit mirrors one audited knowledge-base operation to
+// Orion. The sink is an optional capability of the audit service, so test
+// doubles and deployments without Orion silently skip the push.
+func publishOrionKnowledgeAudit(
+	ctx context.Context,
+	audit interfaces.AuditLogService,
+	action types.AuditAction,
+	targetName string,
+) {
+	if publisher, ok := audit.(interfaces.OrionAuditPublisher); ok {
+		publisher.PublishKnowledgeAudit(ctx, action, targetName)
+	}
+}
+
 // recordKBActivity appends one bounded, non-secret activity summary to the
 // existing audit stream. It is deliberately best-effort, matching the audit
 // service's failure semantics: a temporary audit outage must not roll back a

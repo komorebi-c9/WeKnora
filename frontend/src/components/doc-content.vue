@@ -30,6 +30,7 @@ import DocumentFileIcon from '@/views/knowledge/components/DocumentFileIcon.vue'
 import KnowledgeProcessingTimeline from '@/components/knowledge-processing-timeline.vue';
 import { resolveKnowledgeDownloadFileName } from '@/views/knowledge/knowledgeDownloadFileName';
 import { isKnownPreviewableExt, resolveFilePreviewExt } from '@/utils/filePreview';
+import { HIDDEN_FILE_DETAIL_ASSISTANT_ACTION } from '@/config/uiVisibility';
 
 const { t } = useI18n();
 const authStore = useAuthStore();
@@ -1619,7 +1620,7 @@ const handleChunkPageChange = (pageInfo: { current: number }) => {
                 <t-icon name="chart-line" size="16px" />
               </template>
             </t-button>
-            <AssistantActionsButton v-if="details.id" icon-only
+            <AssistantActionsButton v-if="!HIDDEN_FILE_DETAIL_ASSISTANT_ACTION && details.id" icon-only
               :label="$t('assistant.askAboutDocument', { name: assistant.displayName || $t('assistant.title') })"
               :actions="readingAssistantActions" />
           </div>
