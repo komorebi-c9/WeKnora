@@ -196,6 +196,10 @@ func NewRouter(params RouterParams) *gin.Engine {
 		params.ResourceCatalog,
 	)
 
+	// One resolver backs every NS-SK-authenticated surface so a credential
+	// resolved by one endpoint is cached for the next one.
+	orionResolver := middleware.NewOrionIdentityResolver(params.UserService)
+
 	// Workspace MCP server surface (/mcp/:endpoint_id): bearer-token auth per
 	// endpoint, so it must precede the global Auth middleware.
 	RegisterMCPServerRoutes(
@@ -204,6 +208,7 @@ func NewRouter(params RouterParams) *gin.Engine {
 		params.MCPEndpointService,
 		params.TenantService,
 		params.UserService,
+		orionResolver,
 		params.TenantMemberService,
 		params.KBService,
 		params.KBUserGrantService,
@@ -223,6 +228,25 @@ func NewRouter(params RouterParams) *gin.Engine {
 	r.GET("/api/v1/local-browser/extension", params.SessionHandler.BrowserSkillExtension)
 	r.POST("/api/v1/local-browser/extension/authorize", params.SessionHandler.BrowserSkillAuthorize)
 	r.POST("/api/v1/local-browser/internal", params.SessionHandler.BrowserSkillInternal)
+
+	// NS-SK-authenticated Orion APIs carry their own auth, so they must also
+	// precede the global Auth middleware.
+	orionUploadGuards := newRBACGuards(
+		params.Config,
+		params.KBHandler,
+		params.CustomAgentHandler,
+		params.KnowledgeHandler,
+		params.ChunkHandler,
+		params.WikiPageHandler,
+		params.KBService,
+		params.KnowledgeService,
+		params.ChunkService,
+		params.KBShareService,
+		params.KBUserGrantService,
+		params.AgentShareService,
+	)
+	RegisterOrionSKUploadRoutes(r, params, orionResolver, orionUploadGuards)
+	RegisterOrionSKKnowledgeBaseRoutes(r, params, orionResolver, orionUploadGuards)
 
 	// 认证中间件
 	r.Use(middleware.Auth(params.TenantService, params.UserService, params.TenantMemberService, params.TenantAPIKeyService, params.Config))

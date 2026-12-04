@@ -6,9 +6,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/Tencent/WeKnora/internal/application/access"
 	"github.com/Tencent/WeKnora/internal/application/service"
+	"github.com/Tencent/WeKnora/internal/cache"
 	"github.com/Tencent/WeKnora/internal/config"
 	"github.com/Tencent/WeKnora/internal/types"
 	"github.com/Tencent/WeKnora/internal/types/interfaces"
@@ -441,5 +443,41 @@ func TestMCPOrionAuthCachesResolvedIdentities(t *testing.T) {
 	}
 	if h.users.getByIDCalls != 1 {
 		t.Fatalf("the cached user must be reloaded locally, got %d", h.users.getByIDCalls)
+	}
+}
+
+func TestOrionIdentityCacheTTL(t *testing.T) {
+	if orionIdentityCacheTTL != 30*time.Minute {
+		t.Fatalf("Orion identity cache TTL = %v, want 30m", orionIdentityCacheTTL)
+	}
+}
+
+func TestResolveOrionUserCachedRefreshesAfterTTL(t *testing.T) {
+	now := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
+	users := &fakeOrionUserService{user: &types.User{ID: "user-1", TenantID: 42, IsActive: true}}
+	identityCache := cache.NewTTL[string](
+		orionIdentityCacheTTL,
+		cache.WithMaxEntries(orionIdentityCacheMax),
+		cache.WithClock(func() time.Time { return now }),
+	)
+	ctx := context.Background()
+
+	if _, err := resolveOrionUserCached(ctx, users, identityCache, "sk-user-token"); err != nil {
+		t.Fatalf("first resolve: %v", err)
+	}
+	now = now.Add(orionIdentityCacheTTL - time.Nanosecond)
+	if _, err := resolveOrionUserCached(ctx, users, identityCache, "sk-user-token"); err != nil {
+		t.Fatalf("cached resolve: %v", err)
+	}
+	if users.resolveCalls != 1 {
+		t.Fatalf("Orion calls before TTL = %d, want 1", users.resolveCalls)
+	}
+
+	now = now.Add(time.Nanosecond)
+	if _, err := resolveOrionUserCached(ctx, users, identityCache, "sk-user-token"); err != nil {
+		t.Fatalf("resolve after TTL: %v", err)
+	}
+	if users.resolveCalls != 2 {
+		t.Fatalf("Orion calls after TTL = %d, want 2", users.resolveCalls)
 	}
 }

@@ -46,6 +46,7 @@ func RegisterMCPServerRoutes(
 	endpointService interfaces.MCPEndpointService,
 	tenantService interfaces.TenantService,
 	userService interfaces.UserService,
+	resolver *middleware.OrionIdentityResolver,
 	memberService interfaces.TenantMemberService,
 	kbService interfaces.KnowledgeBaseService,
 	kbUserGrantService interfaces.KBUserGrantService,
@@ -54,10 +55,13 @@ func RegisterMCPServerRoutes(
 	if srv == nil || endpointService == nil {
 		return
 	}
+	if resolver == nil && userService != nil {
+		resolver = middleware.NewOrionIdentityResolver(userService)
+	}
 	h := gin.WrapH(srv.Handler())
 	endpointAuth := middleware.MCPEndpointAuth(endpointService, tenantService)
-	orionAuth := middleware.MCPOrionAuth(
-		userService,
+	orionAuth := middleware.MCPOrionAuthWithResolver(
+		resolver,
 		memberService,
 		tenantService,
 		endpointService,

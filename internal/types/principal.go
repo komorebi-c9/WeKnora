@@ -226,6 +226,7 @@ const (
 	AuthSourceEmbed           = "embed"
 	AuthSourceIM              = "im"
 	AuthSourceMCPEndpoint     = "mcp_endpoint"
+	AuthSourceOrionSK         = "orion_sk"
 	AuthSourceInternal        = "internal"
 	AuthSourceUnknown         = "unknown"
 )
