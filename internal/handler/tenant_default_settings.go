@@ -11,8 +11,8 @@ import (
 )
 
 // GetTenantDefaultSettings returns the workspace's default model choices.
-// Members read it to see which model a feature falls back to; it holds model
-// IDs only, never connection details.
+// Only workspace admins (or API keys that manage tenant settings) read this
+// configuration; it holds model IDs only, never connection details.
 func (h *TenantHandler) GetTenantDefaultSettings(c *gin.Context) {
 	ctx := c.Request.Context()
 	tenant, _ := types.TenantInfoFromContext(ctx)

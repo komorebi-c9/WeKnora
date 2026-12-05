@@ -29,8 +29,8 @@ export const SETTINGS_SECTION_MIN_ROLE: Record<string, SettingsRoleKey> = {
   members: 'viewer',
   mymemory: 'viewer',
   memory: 'admin',
-  // Members read which model each feature falls back to; editing is Admin+ inside.
-  defaults: 'viewer',
+  // Workspace-wide default models are configuration for admins only.
+  defaults: 'admin',
   // Everyone sets their own preferences; the workspace part is Admin+ inside.
   assistant: 'viewer',
   // Every member fills in their own environment variables; the workspace-wide
@@ -143,6 +143,6 @@ export const HIDDEN_SETTINGS_NAV_KEYS = new Set<string>([
   'websearch',
   'model-catalog',
   'platform-api-keys',
-  // 'system_administration',
+  'tenant',
   'members'
 ])

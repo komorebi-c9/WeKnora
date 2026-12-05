@@ -179,7 +179,7 @@ export default {
   },
   modelSettings: {
     title: '模型設定',
-    description: '管理不同類型的 AI 模型，支援 Ollama 本地模型和遠程 API',
+    description: '管理不同類型的 AI 模型',
     copySuffix: ' 副本',
     builtinTag: '內建',
     orion: {

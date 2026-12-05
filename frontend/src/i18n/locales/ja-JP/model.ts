@@ -344,7 +344,7 @@ export default {
   },
   modelSettings: {
     title: 'モデル設定',
-    description: 'ローカルのOllamaやリモートAPIなど、さまざまな種類のAIモデルを管理します',
+    description: 'さまざまな種類のAIモデルを管理します',
     orion: {
       tag: 'Orion 管理',
       title: 'モデルは Orion から取得',

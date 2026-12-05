@@ -9,11 +9,12 @@ export type IntegrationTab = 'im' | 'embed' | 'api' | 'mcpserver' | 'cli' | 'chr
 
 export const INTEGRATION_TABS: IntegrationTab[] = ['im', 'embed', 'api', 'mcpserver', 'cli', 'chrome', 'claw']
 
-/** Aligns with Settings.vue SECTION_MIN_ROLE.api and router.go g.Owner() on /api-principal-config. */
+/** Aligns with Settings.vue canSeeSection() and router.go role guards. */
 export type IntegrationTabRole = 'viewer' | 'contributor' | 'admin' | 'owner'
 
 export const INTEGRATION_TAB_MIN_ROLE: Partial<Record<IntegrationTab, IntegrationTabRole>> = {
   api: 'owner',
+  mcpserver: 'admin',
 }
 
 export const INTEGRATION_TAB_CAPABILITY: Partial<Record<IntegrationTab, DeploymentCapabilityKey>> = {

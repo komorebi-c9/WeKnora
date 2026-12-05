@@ -179,7 +179,7 @@ export default {
   },
   modelSettings: {
     title: 'Настройки моделей',
-    description: 'Управление типами AI‑моделей: локальные (Ollama) и удалённые API',
+    description: 'Управление разными типами AI‑моделей',
     copySuffix: ' копия',
     builtinTag: 'Встроенная',
     orion: {

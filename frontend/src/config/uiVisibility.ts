@@ -109,14 +109,15 @@ export const HIDDEN_PARSER_ENGINE_NAMES = new Set<string>(['weknoracloud'])
 /**
  * 知识库配置分区里可隐藏的项（同时作用于知识库编辑器与上传确认弹窗）：
  *
- *   graph → 知识图谱配置
+ *   graph      → 知识图谱配置
+ *   datasource → 数据源管理
  */
-export const KB_CONFIG_SECTION_KEYS = ['graph'] as const
+export const KB_CONFIG_SECTION_KEYS = ['graph', 'datasource'] as const
 
 export type KBConfigSectionKey = (typeof KB_CONFIG_SECTION_KEYS)[number]
 
-/** 当前隐藏：知识图谱配置。删掉 'graph' 即可恢复。 */
-export const HIDDEN_KB_CONFIG_SECTION_KEYS = new Set<KBConfigSectionKey>(['graph'])
+/** 当前隐藏：知识图谱配置、数据源管理。删掉对应 key 即可恢复。 */
+export const HIDDEN_KB_CONFIG_SECTION_KEYS = new Set<KBConfigSectionKey>(['graph', 'datasource'])
 
 /**
  * 空间「成员管理」页（../views/settings/TenantMembers.vue）可隐藏的操作按钮。
@@ -185,3 +186,27 @@ export const HIDDEN_FILE_DETAIL_ASSISTANT_ACTION = true
  * true 即不渲染，改回 false 即恢复；只影响展示，助手面板与接口不受影响。
  */
 export const HIDDEN_BATCH_ASSISTANT_ACTION = true
+
+/**
+ * 知识库「存储引擎」设置里的「管理存储实例」跳转链接
+ * （../views/knowledge/settings/KBStorageSettings.vue）。
+ * true 即不渲染，改回 false 即恢复；纯展示开关，存储实例列表接口不受影响。
+ */
+export const HIDDEN_KB_STORAGE_MANAGE_INSTANCES = true
+
+/**
+ * 系统设置 → 用户列表标题区的「创建用户」按钮
+ * （../views/system/UserManagement.vue）。
+ * true 即不渲染按钮与弹窗，改回 false 即恢复；纯展示开关，创建用户接口不受影响。
+ */
+export const HIDDEN_SYSTEM_CREATE_USER = true
+
+/**
+ * 系统设置 → 空间默认值（../views/system/SystemSettings.vue）里隐藏的配置行。
+ * key 取自 system_settings 注册表；加进来即从该分区渲染中过滤，删掉即恢复。
+ * 纯展示开关：后端仍保留这些设置项，环境变量与已有值照常生效。
+ */
+export const HIDDEN_SYSTEM_SETTING_KEYS = new Set<string>([
+  'tenant.auto_create_api_key',
+  'tenant.auto_accept_invitation',
+])

@@ -301,6 +301,56 @@ func TestMCPEndpointRoutesDeclareValidAPIKeyPolicies(t *testing.T) {
 	}
 }
 
+type adminOnlyMCPEndpointService struct{ interfaces.MCPEndpointService }
+
+func (*adminOnlyMCPEndpointService) List(context.Context, uint64) ([]*types.MCPEndpoint, error) {
+	return []*types.MCPEndpoint{}, nil
+}
+
+func (*adminOnlyMCPEndpointService) Get(_ context.Context, _ uint64, id string) (*types.MCPEndpoint, error) {
+	return &types.MCPEndpoint{ID: id}, nil
+}
+
+func TestMCPEndpointRoutesRequireAdminForReads(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	enforce := true
+	g := &rbacGuards{cfg: &config.Config{Tenant: &config.TenantConfig{EnableRBAC: &enforce}}}
+	r := gin.New()
+	r.Use(func(c *gin.Context) {
+		role := c.Request.Header.Get("X-Test-Role")
+		ctx := types.WithCaller(c.Request.Context(), types.Caller{TenantID: 1, Role: types.TenantRole(role)})
+		c.Request = c.Request.WithContext(ctx)
+		c.Next()
+	})
+	RegisterMCPEndpointRoutes(r.Group("/api/v1"),
+		handler.NewMCPEndpointHandler(&adminOnlyMCPEndpointService{}, nil, nil, nil), g)
+
+	paths := []string{
+		"/api/v1/mcp-endpoints",
+		"/api/v1/mcp-endpoints/tools",
+		"/api/v1/mcp-endpoints/ep-1",
+	}
+	for _, tc := range []struct {
+		role string
+		want int
+	}{
+		{string(types.TenantRoleViewer), http.StatusForbidden},
+		{string(types.TenantRoleContributor), http.StatusForbidden},
+		{string(types.TenantRoleAdmin), http.StatusOK},
+		{string(types.TenantRoleOwner), http.StatusOK},
+	} {
+		for _, path := range paths {
+			t.Run(tc.role+" "+path, func(t *testing.T) {
+				req := httptest.NewRequest(http.MethodGet, path, nil)
+				req.Header.Set("X-Test-Role", tc.role)
+				w := httptest.NewRecorder()
+				r.ServeHTTP(w, req)
+				require.Equal(t, tc.want, w.Code, w.Body.String())
+			})
+		}
+	}
+}
+
 type stubMCPEndpointServiceForRoutes struct {
 	interfaces.MCPEndpointService
 }

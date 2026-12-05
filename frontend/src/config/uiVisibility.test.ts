@@ -5,7 +5,7 @@ import test from 'node:test'
 import { INTEGRATION_PREVIEW_ITEMS } from './integrations'
 import { integrationSectionKey } from './settingsRoute'
 import { HIDDEN_SETTINGS_NAV_KEYS, SETTINGS_NAV_GROUP_KEYS } from './settingsAccess'
-import { HIDDEN_SIDEBAR_ITEM_KEYS, HIDDEN_SIDEBAR_ITEMS, HIDDEN_PARSER_ENGINE_NAMES, HIDDEN_KB_INFO_ROWS } from './uiVisibility'
+import { HIDDEN_SIDEBAR_ITEM_KEYS, HIDDEN_SIDEBAR_ITEMS, HIDDEN_PARSER_ENGINE_NAMES, HIDDEN_KB_INFO_ROWS, HIDDEN_KB_CONFIG_SECTION_KEYS, HIDDEN_KB_STORAGE_MANAGE_INSTANCES, HIDDEN_SYSTEM_CREATE_USER, HIDDEN_SYSTEM_SETTING_KEYS } from './uiVisibility'
 
 const settingsSource = readFileSync(
   new URL('../views/settings/Settings.vue', import.meta.url),
@@ -19,6 +19,26 @@ const parserEngineSettingsSource = readFileSync(
 
 const kbInfoPopoverSource = readFileSync(
   new URL('../components/KBInfoPopover.vue', import.meta.url),
+  'utf8',
+)
+
+const kbEditorSource = readFileSync(
+  new URL('../views/knowledge/KnowledgeBaseEditorModal.vue', import.meta.url),
+  'utf8',
+)
+
+const kbStorageSettingsSource = readFileSync(
+  new URL('../views/knowledge/settings/KBStorageSettings.vue', import.meta.url),
+  'utf8',
+)
+
+const userManagementSource = readFileSync(
+  new URL('../views/system/UserManagement.vue', import.meta.url),
+  'utf8',
+)
+
+const systemSettingsSource = readFileSync(
+  new URL('../views/system/SystemSettings.vue', import.meta.url),
   'utf8',
 )
 
@@ -107,5 +127,45 @@ test('hidden KB info rows are wired in the info card', () => {
     kbInfoPopoverSource,
     /v-else-if="showSourceRow && effectiveKBPermission"/,
     '知识库信息卡的来源行未按 HIDDEN_KB_INFO_ROWS 过滤',
+  )
+})
+
+test('the datasource menu and panel honor the hidden KB section switch', () => {
+  assert.ok(HIDDEN_KB_CONFIG_SECTION_KEYS.has('datasource'))
+  assert.ok(kbEditorSource.includes("!isKbSectionHidden('datasource')"), 'datasource 菜单未接入隐藏开关')
+  assert.match(
+    kbEditorSource,
+    /currentSection === 'datasource' && !isKbSectionHidden\('datasource'\)/,
+    'datasource 面板未接入隐藏开关',
+  )
+})
+
+test('the manage storage instances link is hidden', () => {
+  assert.equal(HIDDEN_KB_STORAGE_MANAGE_INSTANCES, true)
+  assert.match(
+    kbStorageSettingsSource,
+    /v-if="!HIDDEN_KB_STORAGE_MANAGE_INSTANCES"[^>]*>\{\{ \$t\('kbSettings\.storage\.manageInstances'\) \}\}/,
+    '管理存储实例链接未按开关隐藏',
+  )
+})
+
+test('the system settings create user button is hidden', () => {
+  assert.equal(HIDDEN_SYSTEM_CREATE_USER, true)
+  assert.match(
+    userManagementSource,
+    /<CreateUserDialog v-if="!HIDDEN_SYSTEM_CREATE_USER"/,
+    '创建用户按钮未按开关隐藏',
+  )
+})
+
+test('the tenant default system setting rows are hidden', () => {
+  assert.deepEqual([...HIDDEN_SYSTEM_SETTING_KEYS], [
+    'tenant.auto_create_api_key',
+    'tenant.auto_accept_invitation',
+  ])
+  assert.match(
+    systemSettingsSource,
+    /\.filter\(\(item\) => !HIDDEN_SYSTEM_SETTING_KEYS\.has\(item\.key\)\)/,
+    '空间默认值配置行未按 HIDDEN_SYSTEM_SETTING_KEYS 过滤',
   )
 })

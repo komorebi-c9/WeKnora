@@ -4,7 +4,7 @@ import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import { computed } from 'vue'
-import { INTEGRATION_PREVIEW_ITEMS } from '../../config/integrations'
+import { INTEGRATION_PREVIEW_ITEMS, INTEGRATION_TAB_MIN_ROLE } from '../../config/integrations'
 import { integrationSectionKey } from '../../config/settingsRoute'
 
 // Exercise the actual sidebar grouping without mounting the settings panels.
@@ -45,6 +45,10 @@ function integrationMenu(visibleKeys: string[], hidden: Iterable<string> = []): 
 }
 
 const integrationKeys = INTEGRATION_PREVIEW_ITEMS.map((item) => integrationSectionKey(item.key))
+
+test('the MCP Server settings entry is admin-only', () => {
+  assert.equal(INTEGRATION_TAB_MIN_ROLE.mcpserver, 'admin')
+})
 
 test('settings sidebar includes every registered integration, including CLI, in navigation order', () => {
   assert.deepEqual(integrationMenu(['general', ...integrationKeys]), integrationKeys)

@@ -63,6 +63,7 @@ function mountUserManagement(
           MessagePlugin: { success() {}, error() {} },
         },
         '@/api/system': systemApi,
+        '@/config/uiVisibility': { HIDDEN_SYSTEM_CREATE_USER: false },
         '@/stores/auth': {
           useAuthStore: () => ({ currentUserId: 'u-01' }),
         },

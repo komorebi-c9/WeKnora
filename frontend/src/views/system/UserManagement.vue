@@ -2,7 +2,7 @@
   <section class="user-management" :aria-label="t('system.globalSettings.userList.rowLabel')">
     <Teleport to="#system-users-actions">
       <div v-show="active">
-        <CreateUserDialog v-model:visible="createVisible" :active="active" @created="onUserCreated" @announced="announce">
+        <CreateUserDialog v-if="!HIDDEN_SYSTEM_CREATE_USER" v-model:visible="createVisible" :active="active" @created="onUserCreated" @announced="announce">
           <t-button variant="text" size="small" class="user-management__create"
             :disabled="loading || busyId !== null || resetVisibleId !== null">
             <template #icon><t-icon name="add" size="16px" /></template>
@@ -112,6 +112,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { MessagePlugin } from 'tdesign-vue-next'
+import { HIDDEN_SYSTEM_CREATE_USER } from '@/config/uiVisibility'
 import { listAllUsers, setUserStatus, promoteUserToSystemAdmin, revokeSystemAdmin, type SystemAdminUser } from '@/api/system'
 import { useAuthStore } from '@/stores/auth'
 import CreateUserDialog from './CreateUserDialog.vue'

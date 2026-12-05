@@ -125,6 +125,31 @@ func TestGetTenantKVViewerForbiddenForSecretKeys(t *testing.T) {
 	}
 }
 
+func TestTenantKVDefaultSettingsRequiresAdmin(t *testing.T) {
+	for _, role := range []types.TenantRole{types.TenantRoleViewer, types.TenantRoleContributor} {
+		t.Run(string(role)+" get", func(t *testing.T) {
+			engine := newTenantHandlerTestEngine(t, role, secretTenantFixture())
+			rec := httptest.NewRecorder()
+			engine.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/tenants/kv/default-settings", nil))
+			require.Equal(t, http.StatusForbidden, rec.Code)
+		})
+		t.Run(string(role)+" put", func(t *testing.T) {
+			engine := newTenantHandlerTestEngine(t, role, secretTenantFixture())
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodPut, "/tenants/kv/default-settings", strings.NewReader(`{}`))
+			req.Header.Set("Content-Type", "application/json")
+			engine.ServeHTTP(rec, req)
+			require.Equal(t, http.StatusForbidden, rec.Code)
+		})
+	}
+
+	engine := newTenantHandlerTestEngine(t, types.TenantRoleAdmin, secretTenantFixture())
+	rec := httptest.NewRecorder()
+	engine.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/tenants/kv/default-settings", nil))
+	require.Equal(t, http.StatusOK, rec.Code)
+	assert.Contains(t, rec.Body.String(), `"success":true`)
+}
+
 func TestGetTenantKVAdminReturnsRedactedSecrets(t *testing.T) {
 	tenant := secretTenantFixture()
 	engine := newTenantHandlerTestEngine(t, types.TenantRoleAdmin, tenant)

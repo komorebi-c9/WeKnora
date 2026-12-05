@@ -344,7 +344,7 @@ export default {
   },
   modelSettings: {
     title: 'Model Settings',
-    description: 'Manage different types of AI models, including local Ollama and remote APIs',
+    description: 'Manage different types of AI models',
     orion: {
       tag: 'Orion managed',
       title: 'Models come from Orion',

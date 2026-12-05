@@ -2,29 +2,7 @@
   <div class="model-settings">
     <div class="section-header">
       <div class="section-header__top">
-        <div class="model-title">
-          <h2>{{ $t('modelSettings.title') }}</h2>
-          <t-popup placement="bottom-left" trigger="hover" show-arrow>
-            <button type="button" class="model-title-help" :aria-label="$t('modelSettings.builtinModels.title')">
-              <t-icon name="help-circle" size="16px" />
-            </button>
-            <template #content>
-              <div class="builtin-models-hint" role="note">
-                <p class="builtin-hint-label">{{ $t('modelSettings.builtinModels.title') }}</p>
-                <p class="builtin-hint-text">
-                  {{ $t(authStore.isSystemAdmin
-                    ? 'modelSettings.builtinModels.descriptionAdmin'
-                    : 'modelSettings.builtinModels.description') }}
-                </p>
-                <a class="doc-link" :href="docsUrl('models')" target="_blank"
-                  rel="noopener noreferrer">
-                  {{ $t('modelSettings.builtinModels.viewGuide') }}
-                  <t-icon name="link" class="link-icon" />
-                </a>
-              </div>
-            </template>
-          </t-popup>
-        </div>
+        <h2>{{ $t('modelSettings.title') }}</h2>
         <div class="model-header-actions">
           <t-button
             v-if="authStore.hasRole('admin')"
@@ -401,7 +379,6 @@ import { useUIStore } from '@/stores/ui'
 import { focusKbEditorSection } from '@/config/contextualGuides'
 import { useChatResourcesStore } from '@/stores/chatResources'
 import { useModelProvidersStore } from '@/stores/modelProviders'
-import { docsUrl } from '@/utils/docsUrl'
 import { matchesResourceQuery } from '@/utils/resourceListSearch'
 import { useAssistantDataChange } from '@/utils/assistantDataChange'
 import {
@@ -1315,16 +1292,6 @@ useAssistantDataChange(() => { void loadModels() }, { areas: ['model'] })
 
 }
 
-.model-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.model-title-help {
-  .settings-title-help();
-}
-
 .model-header-actions {
   display: flex;
   align-items: center;
@@ -1355,37 +1322,6 @@ useAssistantDataChange(() => { void loadModels() }, { areas: ['model'] })
   :deep(.t-icon) {
     color: var(--td-brand-color);
   }
-}
-
-.builtin-models-hint {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  max-width: min(320px, calc(100vw - 64px));
-  padding: 4px;
-  color: var(--td-text-color-secondary);
-  font-size: var(--app-text-sm);
-  line-height: 20px;
-}
-
-.builtin-hint-label {
-  margin: 0;
-  color: var(--td-text-color-primary);
-  font-weight: 500;
-}
-
-.builtin-hint-text {
-  margin: 0;
-}
-
-.builtin-models-hint .doc-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--td-brand-color);
-  text-decoration: none;
-
-  &:hover { text-decoration: underline; }
 }
 
 .model-tabbar {
