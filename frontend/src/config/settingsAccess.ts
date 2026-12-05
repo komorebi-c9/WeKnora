@@ -144,5 +144,7 @@ export const HIDDEN_SETTINGS_NAV_KEYS = new Set<string>([
   'model-catalog',
   'platform-api-keys',
   'tenant',
-  'members'
+  'members',
+  'runtime-queues',
+  'system-audit-log',
 ])
