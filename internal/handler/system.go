@@ -1551,7 +1551,7 @@ func (h *SystemHandler) ListSystemAdmins(c *gin.Context) {
 	})
 }
 
-// ListAllUsersResponse is the paginated payload for the platform user list.
+// ListAllUsersResponse is the paginated payload for the workspace user list.
 // Unlike the system-admin list there is no total COUNT; HasMore tells the UI
 // whether a next page exists (derived by fetching limit+1 rows).
 type ListAllUsersResponse struct {
@@ -1562,8 +1562,9 @@ type ListAllUsersResponse struct {
 }
 
 // ListUsers godoc
-// @Summary      查询平台用户（List platform users）
-// @Description  Retrieve a paginated list of every user across tenants (SystemAdmin only).
+// @Summary      查询当前空间用户（List workspace users）
+// @Description  Retrieve a paginated list of users in the current workspace (SystemAdmin only).
+// @Description  The workspace is resolved from the authenticated request context, not from a client parameter.
 // @Description  Supports `offset` (default 0), `limit` (default 50, max 200), and optional `q`.
 // @Description  `q` performs case-insensitive substring matching against username or email.
 // @Description  Password/hashes are never serialised — only the redacted UserInfo shape.
@@ -1573,12 +1574,19 @@ type ListAllUsersResponse struct {
 // @Param        offset query int    false "Page offset" default(0) minimum(0) extensions(x-agent,x-agent-maximum=1000000)
 // @Param        limit  query int    false "Page size (max 200)" default(50) minimum(1) maximum(200) extensions(x-agent,x-agent-maximum=50)
 // @Success      200  {object}  ListAllUsersResponse  "Users retrieved successfully"
+// @Failure      400  {object}  map[string]interface{}  "Bad Request: workspace context is missing"
 // @Failure      403  {object}  map[string]interface{}  "Forbidden: not a system admin"
 // @x-agent {"id":"system_admin.list_users","risk":"read","system_admin":true,"root":"users","max_items":50}
-// @x-agent-hint "Lists platform users across workspaces, including account enabled state and system administrator flag. q filters username or email (not role); follow has_more using offset + limit. tenant_id is the home workspace, not a list of memberships."
+// @x-agent-hint "Lists users whose home workspace is the active tenant, including account enabled state and system administrator flag. q filters username or email (not role); follow has_more using offset + limit. tenant_id is the home workspace, not a list of memberships."
 // @Router       /system/admin/users [get]
 func (h *SystemHandler) ListUsers(c *gin.Context) {
 	ctx := logger.CloneContext(c.Request.Context())
+
+	tenantID, ok := types.TenantIDFromContext(ctx)
+	if !ok || tenantID == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Workspace context is required"})
+		return
+	}
 
 	q := strings.TrimSpace(c.Query("q"))
 	offset := 0
@@ -1597,7 +1605,7 @@ func (h *SystemHandler) ListUsers(c *gin.Context) {
 		limit = 200
 	}
 
-	users, hasMore, err := h.userSvc.ListAllUsers(ctx, q, offset, limit)
+	users, hasMore, err := h.userSvc.ListAllUsers(ctx, q, tenantID, offset, limit)
 	if err != nil {
 		logger.Errorf(ctx, "Error listing users: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to list users"})

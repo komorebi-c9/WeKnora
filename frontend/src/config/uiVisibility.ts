@@ -202,11 +202,34 @@ export const HIDDEN_KB_STORAGE_MANAGE_INSTANCES = true
 export const HIDDEN_SYSTEM_CREATE_USER = true
 
 /**
- * 系统设置 → 空间默认值（../views/system/SystemSettings.vue）里隐藏的配置行。
- * key 取自 system_settings 注册表；加进来即从该分区渲染中过滤，删掉即恢复。
+ * 系统设置（../views/system/SystemSettings.vue）里隐藏的配置行。
+ * key 取自 system_settings 注册表；加进来即从对应分区渲染中过滤，删掉即恢复。
  * 纯展示开关：后端仍保留这些设置项，环境变量与已有值照常生效。
  */
 export const HIDDEN_SYSTEM_SETTING_KEYS = new Set<string>([
   'tenant.auto_create_api_key',
   'tenant.auto_accept_invitation',
+  'sandbox.docker_enabled',
 ])
+
+/**
+ * 系统设置（../views/system/SystemSettings.vue）的「其他配置」页签。
+ * true 即不渲染该页签，且 ?panel=other 深链不会进入；改回 false 即恢复。
+ * 纯展示开关：未归入预定义分区的设置项仍会由后端返回。
+ */
+export const HIDDEN_SYSTEM_OTHER_SETTINGS_TAB = true
+
+/**
+ * 系统设置（../views/system/SystemSettings.vue）里隐藏的页签。
+ * 可填 tenant（空间默认值）、runtime（运行与并发）、other（其他配置）；
+ * 加进来即不渲染该页签，且 ?panel= 深链不会进入；删掉即恢复。
+ * 纯展示开关：这些分区的配置项仍会由后端返回。
+ */
+export const HIDDEN_SYSTEM_SECTION_TABS = new Set<string>(['tenant', 'runtime'])
+
+/**
+ * 系统设置（../views/system/SystemSettings.vue）标题旁的「配置来源与优先级」
+ * 提示图标及其浮层说明。
+ * true 即不渲染图标与浮层文本，改回 false 即恢复；只影响展示，配置优先级行为不变。
+ */
+export const HIDDEN_SYSTEM_PRIORITY_HINT = true

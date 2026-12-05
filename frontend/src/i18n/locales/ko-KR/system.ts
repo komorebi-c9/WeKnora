@@ -182,7 +182,7 @@ export default {
       userList: {
         title: '플랫폼 사용자 목록',
         rowLabel: '사용자 관리',
-        rowDesc: '워크스페이스 전체의 등록 사용자를 페이지네이션 및 사용자 이름/이메일 필터와 함께 표시합니다.',
+        rowDesc: '플랫폼의 사용자를 페이지네이션 및 사용자 이름/이메일 필터와 함께 표시합니다.',
         searchPlaceholder: '사용자 이름 또는 이메일로 필터링',
         refresh: '새로고침',
         active: '활성',
@@ -590,7 +590,7 @@ export default {
         },
         security: {
           title: '네트워크 보안',
-          description: 'SSRF 허용 목록과 Docker 샌드박스 허용 여부(로컬 docker.sock은 호스트 root와 같음)를 관리합니다.'
+          description: 'SSRF 보호 허용 목록을 관리합니다'
         },
         runtime: {
           title: '런타임 및 동시성',

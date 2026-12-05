@@ -132,7 +132,7 @@ export default {
         },
         security: {
           title: 'Network security',
-          description: 'Manage the SSRF allowlist and whether the Docker sandbox is allowed (a local docker.sock is equivalent to root on the host).'
+          description: 'Manage the SSRF protection allowlist'
         },
         other: {
           title: 'Other settings',
@@ -462,7 +462,7 @@ export default {
       userList: {
         title: 'Platform users',
         rowLabel: 'User management',
-        rowDesc: 'View every registered user across workspaces, with pagination and username/email filtering.',
+        rowDesc: 'View platform users, with pagination and username/email filtering.',
         searchPlaceholder: 'Filter by username or email',
         refresh: 'Refresh',
         active: 'Active',

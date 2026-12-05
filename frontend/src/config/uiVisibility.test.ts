@@ -5,7 +5,7 @@ import test from 'node:test'
 import { INTEGRATION_PREVIEW_ITEMS } from './integrations'
 import { integrationSectionKey } from './settingsRoute'
 import { HIDDEN_SETTINGS_NAV_KEYS, SETTINGS_NAV_GROUP_KEYS } from './settingsAccess'
-import { HIDDEN_SIDEBAR_ITEM_KEYS, HIDDEN_SIDEBAR_ITEMS, HIDDEN_PARSER_ENGINE_NAMES, HIDDEN_KB_INFO_ROWS, HIDDEN_KB_CONFIG_SECTION_KEYS, HIDDEN_KB_STORAGE_MANAGE_INSTANCES, HIDDEN_SYSTEM_CREATE_USER, HIDDEN_SYSTEM_SETTING_KEYS } from './uiVisibility'
+import { HIDDEN_SIDEBAR_ITEM_KEYS, HIDDEN_SIDEBAR_ITEMS, HIDDEN_PARSER_ENGINE_NAMES, HIDDEN_KB_INFO_ROWS, HIDDEN_KB_CONFIG_SECTION_KEYS, HIDDEN_KB_STORAGE_MANAGE_INSTANCES, HIDDEN_SYSTEM_CREATE_USER, HIDDEN_SYSTEM_SETTING_KEYS, HIDDEN_SYSTEM_OTHER_SETTINGS_TAB, HIDDEN_SYSTEM_SECTION_TABS, HIDDEN_SYSTEM_PRIORITY_HINT } from './uiVisibility'
 
 const settingsSource = readFileSync(
   new URL('../views/settings/Settings.vue', import.meta.url),
@@ -158,14 +158,47 @@ test('the system settings create user button is hidden', () => {
   )
 })
 
-test('the tenant default system setting rows are hidden', () => {
+test('the hidden system setting rows are filtered from their sections', () => {
   assert.deepEqual([...HIDDEN_SYSTEM_SETTING_KEYS], [
     'tenant.auto_create_api_key',
     'tenant.auto_accept_invitation',
+    'sandbox.docker_enabled',
   ])
   assert.match(
     systemSettingsSource,
     /\.filter\(\(item\) => !HIDDEN_SYSTEM_SETTING_KEYS\.has\(item\.key\)\)/,
     '空间默认值配置行未按 HIDDEN_SYSTEM_SETTING_KEYS 过滤',
+  )
+})
+
+test('the system settings other tab is hidden', () => {
+  assert.equal(HIDDEN_SYSTEM_OTHER_SETTINGS_TAB, true)
+  assert.match(
+    systemSettingsSource,
+    /!HIDDEN_SYSTEM_OTHER_SETTINGS_TAB && unknownSettings\.value\.length > 0/,
+    '其他配置页签未按开关隐藏',
+  )
+})
+
+test('the tenant and runtime system settings tabs are hidden', () => {
+  assert.deepEqual([...HIDDEN_SYSTEM_SECTION_TABS], ['tenant', 'runtime'])
+  assert.match(
+    systemSettingsSource,
+    /\.filter\(\(tab\) => !HIDDEN_SYSTEM_SECTION_TABS\.has\(tab\.key\)\)/,
+    '系统设置页签未按 HIDDEN_SYSTEM_SECTION_TABS 过滤',
+  )
+  assert.match(
+    systemSettingsSource,
+    /if \(HIDDEN_SYSTEM_SECTION_TABS\.has\(panel\)\) return/,
+    '隐藏页签仍可被 ?panel= 深链打开',
+  )
+})
+
+test('the system settings priority hint icon and popover are hidden', () => {
+  assert.equal(HIDDEN_SYSTEM_PRIORITY_HINT, true)
+  assert.match(
+    systemSettingsSource,
+    /<t-popup v-if="!HIDDEN_SYSTEM_PRIORITY_HINT"/,
+    '配置来源与优先级提示未按开关隐藏',
   )
 })

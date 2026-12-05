@@ -181,13 +181,18 @@ func applyUserKeywordFilter(db *gorm.DB, keyword string) *gorm.DB {
 	return db.Where("("+userLike+" OR "+mailLike+")", searchPattern, likeEscapeChar, searchPattern, likeEscapeChar)
 }
 
-// ListUsers lists users with pagination and an optional username/email filter.
-// Both active and disabled users are included so administrators can locate
-// disabled accounts across pages. Ties on created_at are broken by id ASC for
-// deterministic pagination.
-func (r *userRepository) ListUsers(ctx context.Context, query string, offset, limit int) ([]*types.User, error) {
+// ListUsers lists users in one workspace with pagination and an optional
+// username/email filter. Both active and disabled users are included so
+// administrators can locate disabled accounts across pages. Ties on
+// created_at are broken by id ASC for deterministic pagination. A zero
+// tenantID leaves the tenant filter off for internal callers; HTTP handlers
+// must pass the authenticated tenant.
+func (r *userRepository) ListUsers(ctx context.Context, query string, tenantID uint64, offset, limit int) ([]*types.User, error) {
 	var users []*types.User
 	dbQuery := r.db.WithContext(ctx)
+	if tenantID > 0 {
+		dbQuery = dbQuery.Where("tenant_id = ?", tenantID)
+	}
 	if q := strings.TrimSpace(query); q != "" {
 		dbQuery = applyUserKeywordFilter(dbQuery, q)
 	}

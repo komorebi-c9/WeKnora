@@ -29308,7 +29308,8 @@ paths:
   /system/admin/users:
     get:
       description: |-
-        Retrieve a paginated list of every user across tenants (SystemAdmin only).
+        Retrieve a paginated list of users in the current workspace (SystemAdmin only).
+        The workspace is resolved from the authenticated request context, not from a client parameter.
         Supports `offset` (default 0), `limit` (default 50, max 200), and optional `q`.
         `q` performs case-insensitive substring matching against username or email.
         Password/hashes are never serialised — only the redacted UserInfo shape.
@@ -29342,12 +29343,17 @@ paths:
           description: Users retrieved successfully
           schema:
             $ref: '#/definitions/internal_handler.ListAllUsersResponse'
+        "400":
+          description: 'Bad Request: workspace context is missing'
+          schema:
+            additionalProperties: true
+            type: object
         "403":
           description: 'Forbidden: not a system admin'
           schema:
             additionalProperties: true
             type: object
-      summary: 查询平台用户（List platform users）
+      summary: 查询当前空间用户（List workspace users）
       tags:
       - System Admin
       x-agent:
@@ -29356,10 +29362,10 @@ paths:
         risk: read
         root: users
         system_admin: true
-      x-agent-hint: Lists platform users across workspaces, including account enabled
-        state and system administrator flag. q filters username or email (not role);
-        follow has_more using offset + limit. tenant_id is the home workspace, not
-        a list of memberships.
+      x-agent-hint: Lists users whose home workspace is the active tenant, including
+        account enabled state and system administrator flag. q filters username or
+        email (not role); follow has_more using offset + limit. tenant_id is the home
+        workspace, not a list of memberships.
   /system/admin/users/create:
     post:
       consumes:

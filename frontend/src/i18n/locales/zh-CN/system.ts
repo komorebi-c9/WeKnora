@@ -182,7 +182,7 @@ export default {
       userList: {
         title: '平台用户列表',
         rowLabel: '用户管理',
-        rowDesc: '查看平台上的全部注册用户（跨空间），支持分页与按用户名/邮箱筛选。',
+        rowDesc: '查看平台上的用户，支持分页与按用户名/邮箱筛选。',
         searchPlaceholder: '按用户名或邮箱筛选',
         refresh: '刷新',
         active: '正常',
@@ -590,7 +590,7 @@ export default {
         },
         security: {
           title: '网络安全',
-          description: '管理 SSRF 白名单，以及是否允许 Docker 沙箱（本机 docker.sock 等同宿主机 root）。'
+          description: '管理 SSRF 防护白名单'
         },
         runtime: {
           title: '运行与并发',

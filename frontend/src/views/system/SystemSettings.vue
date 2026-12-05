@@ -35,7 +35,7 @@
       </div>
       <div class="section-description">
         <p>{{ activeSectionDescription }}</p>
-        <t-popup placement="bottom-start" trigger="hover" :overlay-inner-style="{ maxWidth: '420px' }">
+        <t-popup v-if="!HIDDEN_SYSTEM_PRIORITY_HINT" placement="bottom-start" trigger="hover" :overlay-inner-style="{ maxWidth: '420px' }">
           <button type="button" class="hint-trigger" :aria-label="t('system.globalSettings.priorityHint.disclosure')">
             <t-icon name="info-circle" size="16px" />
           </button>
@@ -252,7 +252,7 @@ import {
 } from '@/api/system'
 import UserManagement from './UserManagement.vue'
 import { useDeploymentCapabilitiesStore } from '@/stores/deploymentCapabilities'
-import { HIDDEN_SYSTEM_SETTING_KEYS } from '@/config/uiVisibility'
+import { HIDDEN_SYSTEM_OTHER_SETTINGS_TAB, HIDDEN_SYSTEM_PRIORITY_HINT, HIDDEN_SYSTEM_SECTION_TABS, HIDDEN_SYSTEM_SETTING_KEYS } from '@/config/uiVisibility'
 import { PASSWORD_SPECIAL_CHARS } from '@/utils/passwordPolicy'
 import { isSettingValueDirty, resolveCurrentSetting } from './systemSettingsEdit'
 import { STORAGE_QUOTA_KEYS, resolveStorageQuota, formatStorageQuota } from './storageQuota'
@@ -414,15 +414,18 @@ const activeSettingsSection = ref<SettingsSection>('users')
 const knownSettingKeys = new Set(Object.values(SETTINGS_SECTION_KEYS).flat())
 const settingsByKey = computed<Map<string, SystemSettingItem>>(() => new Map(settings.value.map((item) => [item.key, item])))
 const unknownSettings = computed(() => settings.value.filter((item) => !knownSettingKeys.has(item.key)))
-const hasUnknownSettings = computed(() => unknownSettings.value.length > 0)
+const hasUnknownSettings = computed(() =>
+  !HIDDEN_SYSTEM_OTHER_SETTINGS_TAB && unknownSettings.value.length > 0,
+)
 
 const sectionTabs = computed(() => {
-  const tabs: { key: SettingsSection; icon: string; label: string }[] = [
+  const allTabs: { key: SettingsSection; icon: string; label: string }[] = [
     { key: 'users', icon: 'usergroup', label: t('system.globalSettings.userList.rowLabel') },
     { key: 'tenant', icon: 'folder', label: t('system.globalSettings.sections.tenant.title') },
     { key: 'runtime', icon: 'server', label: t('system.globalSettings.sections.runtime.title') },
     { key: 'security', icon: 'secured', label: t('system.globalSettings.sections.security.title') },
   ]
+  const tabs = allTabs.filter((tab) => !HIDDEN_SYSTEM_SECTION_TABS.has(tab.key))
   if (hasUnknownSettings.value) tabs.push({ key: 'other', icon: 'ellipsis', label: t('system.globalSettings.sections.other.title') })
   return tabs
 })
@@ -438,6 +441,7 @@ function panelFromQuery(): SettingsSection | null {
 function applyRoutePanel() {
   const panel = panelFromQuery()
   if (!panel || panel === activeSettingsSection.value) return
+  if (HIDDEN_SYSTEM_SECTION_TABS.has(panel)) return
   if (panel === 'other' && !hasUnknownSettings.value) return
   activeSettingsSection.value = panel
 }

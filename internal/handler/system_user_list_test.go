@@ -19,6 +19,8 @@ import (
 	"gorm.io/gorm"
 )
 
+const listUsersTenantID uint64 = 1
+
 func setupListUsersRouter(t *testing.T) (*gin.Engine, *gorm.DB) {
 	t.Helper()
 	dsn := "file:" + uuid.NewString() + "?mode=memory&cache=shared"
@@ -56,11 +58,17 @@ type listUsersDecodedResponse struct {
 
 func getListUsers(t *testing.T, r *gin.Engine, rawQuery string) listUsersDecodedResponse {
 	t.Helper()
+	return getListUsersAsTenant(t, r, rawQuery, listUsersTenantID)
+}
+
+func getListUsersAsTenant(t *testing.T, r *gin.Engine, rawQuery string, tenantID uint64) listUsersDecodedResponse {
+	t.Helper()
 	target := "/system/admin/users"
 	if rawQuery != "" {
 		target += "?" + rawQuery
 	}
 	req := httptest.NewRequest(http.MethodGet, target, nil)
+	req = req.WithContext(context.WithValue(req.Context(), types.TenantIDContextKey, tenantID))
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req)
 	if w.Code != http.StatusOK {
@@ -94,6 +102,7 @@ func TestListUsers_RedactedPaginatedAndLimitCapped(t *testing.T) {
 			ID:            fmt.Sprintf("u-%02d", i),
 			Username:      fmt.Sprintf("user-%02d", i),
 			Email:         fmt.Sprintf("user-%02d@example.com", i),
+			TenantID:      listUsersTenantID,
 			PasswordHash:  "bcrypt-secret-hash",
 			IsActive:      true,
 			IsSystemAdmin: i == 0,
@@ -129,6 +138,7 @@ func TestListUsers_SearchAcrossPagesDisabledWildcardsAndDeleted(t *testing.T) {
 			ID:           "u-oldest-active",
 			Username:     "founder_alice",
 			Email:        "founder.alice@corp.example",
+			TenantID:     listUsersTenantID,
 			PasswordHash: "secret",
 			IsActive:     true,
 			CreatedAt:    baseTime,
@@ -137,6 +147,7 @@ func TestListUsers_SearchAcrossPagesDisabledWildcardsAndDeleted(t *testing.T) {
 			ID:           "u-oldest-disabled",
 			Username:     "disabled_bob",
 			Email:        "bob.legacy@corp.example",
+			TenantID:     listUsersTenantID,
 			PasswordHash: "secret",
 			IsActive:     false,
 			CreatedAt:    baseTime.Add(time.Second),
@@ -145,6 +156,7 @@ func TestListUsers_SearchAcrossPagesDisabledWildcardsAndDeleted(t *testing.T) {
 			ID:           "u-wildcard-decoy",
 			Username:     "founderXalice",
 			Email:        "decoy@other.example",
+			TenantID:     listUsersTenantID,
 			PasswordHash: "secret",
 			IsActive:     true,
 			CreatedAt:    baseTime.Add(2 * time.Second),
@@ -153,6 +165,7 @@ func TestListUsers_SearchAcrossPagesDisabledWildcardsAndDeleted(t *testing.T) {
 			ID:           "u-percent-literal",
 			Username:     `ops%\bot`,
 			Email:        `ops%\bot@other.example`,
+			TenantID:     listUsersTenantID,
 			PasswordHash: "secret",
 			IsActive:     true,
 			CreatedAt:    baseTime.Add(3 * time.Second),
@@ -161,6 +174,7 @@ func TestListUsers_SearchAcrossPagesDisabledWildcardsAndDeleted(t *testing.T) {
 			ID:           "u-deleted",
 			Username:     "deleted_founder",
 			Email:        "deleted@corp.example",
+			TenantID:     listUsersTenantID,
 			PasswordHash: "secret",
 			IsActive:     true,
 			CreatedAt:    baseTime.Add(4 * time.Second),
@@ -188,6 +202,7 @@ func TestListUsers_SearchAcrossPagesDisabledWildcardsAndDeleted(t *testing.T) {
 			ID:           fmt.Sprintf("u-recent-%02d", i),
 			Username:     fmt.Sprintf("member-%02d", i),
 			Email:        fmt.Sprintf("member-%02d@recent.example", i),
+			TenantID:     listUsersTenantID,
 			PasswordHash: "secret",
 			IsActive:     true,
 			CreatedAt:    sameTimestamp,
@@ -255,5 +270,77 @@ func TestListUsers_SearchAcrossPagesDisabledWildcardsAndDeleted(t *testing.T) {
 	corpPage2 := getListUsers(t, r, "offset=1&limit=1&q="+url.QueryEscape("@corp.example"))
 	if len(corpPage2.Users) != 1 || corpPage2.HasMore || corpPage2.Users[0]["id"] != "u-oldest-active" {
 		t.Fatalf("unexpected corp page 2: %+v", corpPage2)
+	}
+}
+
+func TestListUsers_MissingTenantContextReturns400(t *testing.T) {
+	r, _ := setupListUsersRouter(t)
+	req := httptest.NewRequest(http.MethodGet, "/system/admin/users", nil)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 without tenant context, got %d body=%s", w.Code, w.Body.String())
+	}
+}
+
+func TestListUsers_ScopedToCurrentTenant(t *testing.T) {
+	r, db := setupListUsersRouter(t)
+	repo := repository.NewUserRepository(db)
+	const otherTenantID uint64 = 2
+	baseTime := time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)
+
+	seed := []*types.User{
+		{
+			ID:           "u-tenant-a",
+			Username:     "alice_tenant_a",
+			Email:        "alice@tenant-a.example",
+			TenantID:     listUsersTenantID,
+			PasswordHash: "secret",
+			IsActive:     true,
+			CreatedAt:    baseTime,
+		},
+		{
+			ID:           "u-tenant-b",
+			Username:     "bob_tenant_b",
+			Email:        "bob@tenant-b.example",
+			TenantID:     otherTenantID,
+			PasswordHash: "secret",
+			IsActive:     true,
+			CreatedAt:    baseTime.Add(time.Minute),
+		},
+		{
+			ID:           "u-shadow-alice",
+			Username:     "alice_shadow",
+			Email:        "alice@tenant-b.example",
+			TenantID:     otherTenantID,
+			PasswordHash: "secret",
+			IsActive:     true,
+			CreatedAt:    baseTime.Add(2 * time.Minute),
+		},
+	}
+	for _, u := range seed {
+		if err := repo.CreateUser(context.Background(), u); err != nil {
+			t.Fatalf("seed %s: %v", u.ID, err)
+		}
+	}
+
+	tenantA := getListUsersAsTenant(t, r, "offset=0&limit=20", listUsersTenantID)
+	if len(tenantA.Users) != 1 || tenantA.Users[0]["id"] != "u-tenant-a" {
+		t.Fatalf("expected only tenant A users, got %+v", tenantA.Users)
+	}
+
+	tenantB := getListUsersAsTenant(t, r, "offset=0&limit=20", otherTenantID)
+	if len(tenantB.Users) != 2 || tenantB.HasMore {
+		t.Fatalf("expected two tenant B users, got %+v", tenantB)
+	}
+	for _, u := range tenantB.Users {
+		if u["id"] == "u-tenant-a" {
+			t.Fatalf("tenant B list leaked tenant A user: %+v", tenantB.Users)
+		}
+	}
+
+	search := getListUsersAsTenant(t, r, "offset=0&limit=20&q="+url.QueryEscape("alice"), listUsersTenantID)
+	if len(search.Users) != 1 || search.Users[0]["id"] != "u-tenant-a" {
+		t.Fatalf("search must not leak users from other tenants, got %+v", search.Users)
 	}
 }

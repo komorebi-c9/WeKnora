@@ -360,8 +360,9 @@ export interface ListAllUsersResponse {
 }
 
 /**
- * List every platform user across tenants (SystemAdmin only, paginated).
- * Optional `q` filters by username or email on the server across all pages.
+ * List users in the current workspace (SystemAdmin only, paginated).
+ * The workspace is resolved from the authenticated request context via
+ * X-Tenant-ID; optional `q` filters by username or email on the server.
  * Returns {users, offset, limit, has_more} directly (no data wrapping).
  */
 export async function listAllUsers(

@@ -132,7 +132,7 @@ export default {
         },
         security: {
           title: 'ネットワークセキュリティ',
-          description: 'SSRF許可リストと、Dockerサンドボックスの利用可否を管理します（ローカルのdocker.sockはホストのroot権限に相当します）。'
+          description: 'SSRF保護の許可リストを管理します'
         },
         other: {
           title: 'その他の設定',
@@ -462,7 +462,7 @@ export default {
       userList: {
         title: 'プラットフォームユーザー一覧',
         rowLabel: 'ユーザー管理',
-        rowDesc: 'ワークスペース横断の登録ユーザーを、ページ送りとユーザー名/メール絞り込み付きで表示します。',
+        rowDesc: 'プラットフォーム上のユーザーを、ページ送りとユーザー名/メール絞り込み付きで表示します。',
         searchPlaceholder: 'ユーザー名またはメールで絞り込み',
         refresh: '更新',
         active: '有効',

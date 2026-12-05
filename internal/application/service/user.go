@@ -710,14 +710,14 @@ func (s *userService) SetUserActive(ctx context.Context, userID, actorID string,
 	return s.userRepo.SetUserActive(ctx, userID, actorID, active)
 }
 
-// ListAllUsers lists every platform user newest-first for the system-admin
-// user-management UI, optionally filtered by username or email. It fetches
-// limit+1 rows to derive has_more without a separate COUNT. Role gating is the
-// handler's responsibility.
+// ListAllUsers lists users in one workspace newest-first for the system-admin
+// user-management UI, optionally filtered by username or email. tenantID comes
+// from the authenticated request context. It fetches limit+1 rows to derive
+// has_more without a separate COUNT. Role gating is the handler's responsibility.
 func (s *userService) ListAllUsers(
-	ctx context.Context, query string, offset, limit int,
+	ctx context.Context, query string, tenantID uint64, offset, limit int,
 ) ([]*types.User, bool, error) {
-	rows, err := s.userRepo.ListUsers(ctx, strings.TrimSpace(query), offset, limit+1)
+	rows, err := s.userRepo.ListUsers(ctx, strings.TrimSpace(query), tenantID, offset, limit+1)
 	if err != nil {
 		return nil, false, err
 	}
