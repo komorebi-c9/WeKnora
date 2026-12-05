@@ -3,6 +3,7 @@ import type { Composer } from 'vue-i18n'
 import { openNewUserGuide } from '@/config/contextualGuides'
 import { useAssistantStore } from '@/stores/assistant'
 import { useSettingsStore } from '@/stores/settings'
+import { HIDDEN_NEW_USER_GUIDE } from '@/config/uiVisibility'
 
 /**
  * A single command that can be searched and invoked from the palette.
@@ -38,7 +39,7 @@ function assistantName(t: Composer['t']): string {
  */
 export function buildCommands(ctx: CommandContext): CmdkCommand[] {
   const { router, t, close } = ctx
-  return [
+  const commands: CmdkCommand[] = [
     {
       id: 'open-assistant',
       label: t('commandPalette.quick.assistant', { name: assistantName(t) }),
@@ -112,6 +113,12 @@ export function buildCommands(ctx: CommandContext): CmdkCommand[] {
       },
     },
   ]
+  // 全局新手引导被整体裁剪后，监听 OPEN_NEW_USER_GUIDE_EVENT 的组件不再挂载，
+  // 这条命令点了不会有任何反应，直接从命令列表里去掉。
+  if (HIDDEN_NEW_USER_GUIDE) {
+    return commands.filter((cmd) => cmd.id !== 'open-product-tour')
+  }
+  return commands
 }
 
 /**

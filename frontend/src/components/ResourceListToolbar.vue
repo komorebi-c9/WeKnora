@@ -29,6 +29,7 @@ import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useOrganizationStore } from '@/stores/organization'
 import ResourceIcon from '@/components/icons/ResourceIcon.vue'
+import { HIDDEN_RESOURCE_SCOPE_MINE } from '@/config/uiVisibility'
 
 const props = withDefaults(defineProps<{
   modelValue: string
@@ -49,16 +50,24 @@ defineEmits<{
 }>()
 const { t } = useI18n()
 const orgStore = useOrganizationStore()
-const scopes = computed(() => props.mode === 'organization' ? [
-  { value: 'all', label: t('listSpaceSidebar.all'), count: props.countAll },
-  { value: 'created', label: t('organization.createdByMe'), count: props.countCreated },
-  { value: 'joined', label: t('organization.joinedByMe'), count: props.countJoined },
-] : [
-  { value: 'all', label: t('listSpaceSidebar.all'), count: props.countAll },
-  { value: 'favorites', label: t('listSpaceSidebar.favorites'), count: props.countFavorites },
-  { value: 'recents', label: t('listSpaceSidebar.recents'), count: props.countRecents },
-  { value: 'mine', label: t('listSpaceSidebar.workspace'), count: props.countMine },
-])
+const scopes = computed(() => {
+  const list = props.mode === 'organization' ? [
+    { value: 'all', label: t('listSpaceSidebar.all'), count: props.countAll },
+    { value: 'created', label: t('organization.createdByMe'), count: props.countCreated },
+    { value: 'joined', label: t('organization.joinedByMe'), count: props.countJoined },
+  ] : [
+    { value: 'all', label: t('listSpaceSidebar.all'), count: props.countAll },
+    { value: 'favorites', label: t('listSpaceSidebar.favorites'), count: props.countFavorites },
+    { value: 'recents', label: t('listSpaceSidebar.recents'), count: props.countRecents },
+    { value: 'mine', label: t('listSpaceSidebar.workspace'), count: props.countMine },
+  ]
+  // 「本空间」(mine) 被裁剪时不渲染该筛选项（见 @/config/uiVisibility 的
+  // HIDDEN_RESOURCE_SCOPE_MINE）。它的内容已包含在「全部」里，不会丢数据。
+  if (HIDDEN_RESOURCE_SCOPE_MINE) {
+    return list.filter((item) => item.value !== 'mine')
+  }
+  return list
+})
 const selectedSpace = computed(() => scopes.value.some(s => s.value === props.modelValue) ? '' : props.modelValue)
 const spaceOptions = computed(() => (orgStore.organizations || [])
   .filter(org => (props.countByOrg[org.id] ?? 0) > 0 || org.id === selectedSpace.value)

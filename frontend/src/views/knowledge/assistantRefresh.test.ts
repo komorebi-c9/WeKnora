@@ -131,6 +131,8 @@ test('refreshes the mounted KB list with force for knowledge_base changes only',
     '@/composables/useListUrlState': { useListUrlState: () => ({ scope: vue.ref('all'), creator: vue.ref('all'), query: vue.ref('') }) },
     '@/composables/useResourcePins': { useResourcePins: () => ({ favorites: vue.ref([]), recents: vue.ref([]) }) },
     '@/api/knowledge-base': {}, '@/api/organization': {}, '@/config/contextualGuides': {},
+    // 「本空间」scope 的裁剪开关：置 false 以保持本用例原本的默认 scope 语义。
+    '@/config/uiVisibility': { HIDDEN_RESOURCE_SCOPE_MINE: false },
     '@/utils/index': {}, '@/utils/kbPermission': {},
     '@/utils/resourceListSearch': {}, '@/utils/card-list-badge': {}, '@/utils/resourceSorting': sorting,
   })

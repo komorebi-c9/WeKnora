@@ -4,10 +4,13 @@
       <div class="header" style="--wails-draggable: drag">
         <div class="header-title" style="--wails-draggable: drag">
           <div class="title-row" style="--wails-draggable: drag">
-            <h2 style="--wails-draggable: drag">
+            <!-- 列表页大标题「知识库」+ 图标：可按交付需要裁剪 -->
+            <h2 v-if="!HIDDEN_KB_LIST_TITLE" style="--wails-draggable: drag">
               <ResourceIcon type="knowledge" :size="24" />
               {{ $t('knowledgeBase.title') }}
             </h2>
+            <!-- 副标题与右侧操作按钮同处一行：副标题在左，按钮组靠右 -->
+            <p class="header-subtitle" style="--wails-draggable: drag">{{ $t('knowledgeList.subtitle') }}</p>
             <div class="header-actions" :class="{ 'header-actions-lite': authStore.isLiteMode }" style="--wails-draggable: no-drag">
               <ResourceListToolbar v-if="authStore.isLiteMode" hide-scopes v-model="spaceSelection" v-model:query="keyword" />
               <ResourceSortControl v-model="selectedResourceSort" />
@@ -18,9 +21,17 @@
                   {{ $t('knowledgeList.create') }}
                  </t-button>
                </t-tooltip>
+               <!-- 全部设置：左侧栏已隐藏后，全局设置抽屉的唯一常驻入口。
+                    不套 contributor 角色限制——设置页 general 分区对 viewer 也开放。 -->
+               <t-tooltip :content="$t('general.allSettings')" placement="bottom">
+                 <t-button variant="text" theme="default" size="small" class="header-action-btn"
+                   data-guide="kb-list-settings" style="--wails-draggable: no-drag" @click="handleOpenAllSettings">
+                   <template #icon><t-icon name="setting" size="16px" /></template>
+                  {{ $t('general.allSettings') }}
+                 </t-button>
+               </t-tooltip>
              </div>
           </div>
-          <p class="header-subtitle" style="--wails-draggable: drag">{{ $t('knowledgeList.subtitle') }}</p>
         </div>
       </div>
       <ResourceListToolbar v-if="!authStore.isLiteMode" v-model="spaceSelection" v-model:query="keyword" :count-all="allKnowledgeBases"
@@ -737,6 +748,7 @@ import { permissionCanManageKB } from '@/utils/kbPermission'
 import ContextualGuide from '@/components/ContextualGuide.vue'
 import ResourceSortControl from '@/components/ResourceSortControl.vue'
 import { isContextualGuideDone, markContextualGuideDone } from '@/config/contextualGuides'
+import { HIDDEN_RESOURCE_SCOPE_MINE, HIDDEN_KB_LIST_TITLE } from '@/config/uiVisibility'
 import { useTenantModelReadiness } from '@/composables/useTenantModelReadiness'
 import { useI18n } from 'vue-i18n'
 import { useListUrlState } from '@/composables/useListUrlState'
@@ -761,13 +773,19 @@ const selectedResourceSort = ref<ResourceSortValue>(DEFAULT_RESOURCE_SORT)
 // 左侧空间选择：默认根据当前角色决定。
 // Viewer 在该空间里通常 0 KB owned，"我的"会显示空状态、又把共享 KB 藏起来，
 // 体验非常误导；所以 Viewer 默认落到 "all"（我的 + 共享给我都显示）。
-// Contributor 及以上一进来主要管理自己创建的 KB，仍默认 "mine"。
+// Contributor 及以上一进来主要管理自己创建的 KB，原先默认 "mine"。
 //
 // State lives in `?scope=` so links are shareable/bookmarkable; the
 // composable handles two-way sync with the URL. We keep "mine" as the
 // stored value (not "workspace") for back-compat with any external link
 // that might point at the old query; ResourceListToolbar labels it as the current workspace.
-const defaultScope: 'all' | 'mine' = authStore.hasRole('contributor') ? 'mine' : 'all'
+//
+// 「本空间」筛选项已随 HIDDEN_RESOURCE_SCOPE_MINE 裁剪，默认值因此统一为 "all"：
+// mine 的内容本就包含在 all 里，且 mine 作为默认值会在筛选项被裁剪后
+// 造成"没有任何高亮项"的悬空状态。
+const defaultScope: 'all' | 'mine' = HIDDEN_RESOURCE_SCOPE_MINE
+  ? 'all'
+  : (authStore.hasRole('contributor') ? 'mine' : 'all')
 const { scope: spaceSelection, creator: creatorFilter, query: keyword } = useListUrlState({
   defaultScope,
   defaultCreator: 'all',
@@ -1173,6 +1191,12 @@ watch(spaceSelection, (val) => {
     spaceSelection.value = 'all'
     return
   }
+  // 「本空间」(mine) 筛选项已裁剪，但旧书签/外链仍可能带 ?scope=mine。
+  // 归一到 "all"，否则筛选项全部未高亮、页面停在 mine 视图上无从切换。
+  if (HIDDEN_RESOURCE_SCOPE_MINE && val === 'mine') {
+    spaceSelection.value = 'all'
+    return
+  }
   if (val === 'all' || val === 'mine' || val === 'favorites' || val === 'recents' || !val) {
     spaceKbsList.value = []
     return
@@ -1531,6 +1555,14 @@ const handleCreateKnowledgeBase = () => {
   uiStore.openCreateKB('document', initialSection)
 }
 
+// 打开全局设置抽屉：左侧栏隐藏后，这是「全部设置」的常驻入口。
+// 与 UserMenu.vue 的 handleSettings 保持同一套行为——openSettings 打开抽屉，
+// push 到 /platform/settings 让路由与抽屉状态同步（Settings.vue 依据该路径决定显隐）。
+const handleOpenAllSettings = () => {
+  uiStore.openSettings()
+  router.push('/platform/settings')
+}
+
 // 知识库编辑器成功回调（创建或编辑成功）
 const handleKBEditorSuccess = (kbId: string) => {
   console.log('[KnowledgeBaseList] knowledge operation success:', kbId)
@@ -1613,6 +1645,7 @@ watch(keyword, () => { collapsedKbSections.value = new Set() })
     gap: 4px;
   }
 
+  // 副标题已移入标题行，标题容器下只剩这一行。
   .title-row {
     display: flex;
     align-items: center;
@@ -1624,6 +1657,10 @@ watch(keyword, () => { collapsedKbSections.value = new Set() })
     align-items: center;
     gap: 8px;
     margin: 0;
+    // mixin 里的 h2 margin-right:auto 规则在本文件末尾展开、优先级更高。
+    // 副标题移入标题行后由它统一承担右推，这里显式归零以免两处 auto
+    // 瓜分剩余空间、在大标题与副标题之间留出异常空隙。
+    margin-right: 0 !important;
     color: var(--td-text-color-primary);
     font-family: var(--app-font-family);
     font-size: var(--app-text-4xl);
@@ -1646,6 +1683,9 @@ watch(keyword, () => { collapsedKbSections.value = new Set() })
 
 .header-subtitle {
   margin: 0;
+  // 副标题已移入标题行：由它承担右推，把右侧操作按钮组推到最右。
+  // （原先大标题 h2 的 margin-right:auto 就是这个角色。）
+  margin-right: auto;
   color: var(--td-text-color-placeholder);
   font-family: var(--app-font-family);
   font-size: var(--app-text-base);

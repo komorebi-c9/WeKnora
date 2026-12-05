@@ -84,6 +84,8 @@ async function setup(t: TestContext, kbsByCall: any[][]) {
     '@/utils/card-list-badge': { shouldShowResourceOriginBadge: () => false },
     '@/utils/kbPermission': { permissionCanManageKB: () => true },
     '@/config/contextualGuides': { isContextualGuideDone: () => true, markContextualGuideDone() {} },
+    // 「本空间」scope 的裁剪开关：置 false 以保持本用例原本的默认 scope 语义。
+    '@/config/uiVisibility': { HIDDEN_RESOURCE_SCOPE_MINE: false },
     '@/composables/useTenantModelReadiness': { useTenantModelReadiness: () => ({
       loaded: vue.ref(true), isReadyForDocumentKb: vue.computed(() => true),
     }) },

@@ -14,6 +14,7 @@
  *
  *   ③ 左侧栏入口
  *      → 本文件的 HIDDEN_SIDEBAR_ITEMS / HIDDEN_SIDEBAR_MENU_PATHS
+ *      → 整个左侧栏面板：→ 本文件的 HIDDEN_SIDEBAR_PANEL
  *
  *   ④ 共享空间设置弹窗的分区菜单
  *      → 本文件的 HIDDEN_ORG_SETTINGS_SECTIONS
@@ -27,6 +28,7 @@
  *
  *   ⑦ 新手引导步骤
  *      → 本文件的 HIDDEN_GUIDE_STEPS
+ *      → 整个全局新手引导：→ 本文件的 HIDDEN_NEW_USER_GUIDE
  *
  *   ⑧ 知识库信息卡的行
  *      → 本文件的 HIDDEN_KB_INFO_ROWS
@@ -145,6 +147,9 @@ export const HIDDEN_TENANT_MEMBER_ACTIONS = new Set<HiddenTenantMemberActionKey>
  *               （左侧栏已随 HIDDEN_SIDEBAR_MENU_PATHS 隐藏「智能体」）
  *   chat      → 「发起智能对话」
  *               （左侧栏已随 HIDDEN_SIDEBAR_MENU_PATHS 隐藏「新对话」）
+ *
+ * 当前全局新手引导已随 HIDDEN_NEW_USER_GUIDE 整体关闭、组件不再挂载，
+ * 这组步骤开关保留原值，便于将来恢复引导时继续沿用。
  */
 export const HIDDEN_GUIDE_STEP_KEYS = ['assistant', 'agents', 'chat'] as const
 
@@ -233,3 +238,51 @@ export const HIDDEN_SYSTEM_SECTION_TABS = new Set<string>(['tenant', 'runtime'])
  * true 即不渲染图标与浮层文本，改回 false 即恢复；只影响展示，配置优先级行为不变。
  */
 export const HIDDEN_SYSTEM_PRIORITY_HINT = true
+
+/**
+ * 整个左侧栏面板（../components/menu.vue）。
+ * true 即不渲染侧栏，内容区占满整窗；改回 false 即恢复。
+ * 纯展示开关，路由与后端权限不受影响。
+ *
+ * 侧栏内的空间切换器（TenantSelector）与会话历史列表随侧栏一并消失；
+ * 「全部设置」入口已迁移到知识库列表页右上角。
+ */
+export const HIDDEN_SIDEBAR_PANEL = true
+
+/**
+ * 全局新手引导（../components/NewUserGuide.vue）。
+ * true 即完全不挂载该组件：首次进入不再自动播放，
+ * 用户头像下拉里的「重新打开引导」与命令面板的「新手引导」项也一并失效。
+ * 纯展示开关。
+ *
+ * 注意：情境引导（ContextualGuide 等）由 isGlobalUserGuideDone() 门控，
+ * 该函数在本开关为 true 时短路返回 true，情境引导仍会正常显示。
+ */
+export const HIDDEN_NEW_USER_GUIDE = true
+
+/**
+ * 资源列表页筛选栏里的「本空间」scope（../components/ResourceListToolbar.vue 的
+ * mine 项，即 listSpaceSidebar.workspace）。
+ * true 即不渲染该筛选项，只留 全部 / 收藏 / 最近；改回 false 即恢复。
+ * 纯展示开关，不改后端接口。
+ *
+ * 该 scope 的内容（我创建的资源）在「全部」里已经包含
+ * （见 KnowledgeBaseList 的 mergeAllScopeKnowledgeBases），
+ * 因此隐藏它不会让任何资源从列表中消失。
+ *
+ * 注意：mine 曾是 contributor 及以上角色的默认 scope
+ * （KnowledgeBaseList.vue / AgentList.vue 的 defaultScope），
+ * 调用方需同步把默认值改为 'all'，否则会出现"没有任何高亮筛选项"的悬空状态。
+ */
+export const HIDDEN_RESOURCE_SCOPE_MINE = true
+
+/**
+ * 知识库列表页（../views/knowledge/KnowledgeBaseList.vue）头部的大标题：
+ * 「知识库」文字 + 其前面的知识库图标（ResourceIcon type="knowledge"）。
+ * true 即不渲染这一行，只保留下面的副标题
+ * 「管理和组织您的知识库，支持文档型和问答型知识库」；改回 false 即恢复。
+ * 纯展示开关。
+ *
+ * 只影响列表页顶部这一处；空状态里同款图标的图标按钮不受影响。
+ */
+export const HIDDEN_KB_LIST_TITLE = true

@@ -32,6 +32,9 @@ function setup(t: TestContext, initialScope = 'all') {
     '@/stores/assistant': { useAssistantStore: () => ({ pageAccess: true }) },
     '@/api/agent': {}, '@/api/chat/index': {}, '@/api/organization': { listOrganizationSharedAgents },
     '@/config/contextualGuides': { markContextualGuideDone() {} }, '@/config/settingsRoute': {},
+    // 「本空间」scope 的裁剪开关：置 false 以保持本用例原本要验证的
+    // "mine 属于 reserved scope、不触发按空间拉取" 的语义。
+    '@/config/uiVisibility': { HIDDEN_RESOURCE_SCOPE_MINE: false },
     '@/utils/resourceListSearch': {}, '@/utils/card-list-badge': {}, '@/utils/resourceSorting': sorting,
   })
   return { ...f, ...page, fetchAgentsForList, listOrganizationSharedAgents }

@@ -18,7 +18,12 @@ function setup(t: TestContext, options: {
     setItem: (key, value) => { saved.set(key, value) },
     removeItem: key => { saved.delete(key) },
   })
-  const guides = f.evaluate(readFileSync(new URL('../config/contextualGuides.ts', import.meta.url), 'utf8'), {})
+  const guides = f.evaluate(readFileSync(new URL('../config/contextualGuides.ts', import.meta.url), 'utf8'), {
+    // contextualGuides 用相对路径导入 uiVisibility 的开关：全局引导被裁剪时
+    // isGlobalUserGuideDone() 恒为 true。本用例专门测引导组件自身的行为，
+    // 因此把开关置为 false，保持"引导正常播放"的原始语义。
+    './uiVisibility': { HIDDEN_NEW_USER_GUIDE: false },
+  })
   if (!options.newUser) saved.set(guides.GLOBAL_USER_GUIDE_KEY, '1')
   if (options.seenAssistant) saved.set(guides.ASSISTANT_ENTRY_GUIDE_KEY, '1')
   const assistant = reactive({ visible: options.visible ?? false, entry: options.entry ?? 'sidebar' })

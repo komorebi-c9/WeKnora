@@ -758,6 +758,7 @@ import { useAssistantPageContext } from '@/composables/useAssistantPageContext'
 import ContextualGuide from '@/components/ContextualGuide.vue'
 import TenantModelsGuide from '@/components/TenantModelsGuide.vue'
 import { focusAgentEditorSection, markContextualGuideDone } from '@/config/contextualGuides'
+import { HIDDEN_RESOURCE_SCOPE_MINE } from '@/config/uiVisibility'
 import { useTenantModelReadiness } from '@/composables/useTenantModelReadiness'
 import { useUIStore } from '@/stores/ui'
 import ResourceCardAvatar from '@/components/ResourceCardAvatar.vue'
@@ -828,11 +829,17 @@ const sortDisplayAgents = (items: readonly DisplayAgent[]) => sortResourcesWithi
 
 // 左侧空间选择：默认根据当前角色决定。
 // 与 KnowledgeBaseList 同款逻辑：Viewer 在当前空间里通常没有自建智能体，
-// 默认落到 "all" 才能看到内置 + 共享给我的；Contributor 以上仍默认 "mine"。
+// 默认落到 "all" 才能看到内置 + 共享给我的；Contributor 以上原先默认 "mine"。
 // State synced to `?scope=` so links are shareable. The "mine" value is
 // retained for back-compat with existing links; its display label is
 // shown as the current workspace in ResourceListToolbar.
-const defaultScope: 'all' | 'mine' = authStore.hasRole('contributor') ? 'mine' : 'all'
+//
+// 「本空间」筛选项已随 HIDDEN_RESOURCE_SCOPE_MINE 裁剪，默认值因此统一为 "all"：
+// mine 的内容本就包含在 all 里，且 mine 作为默认值会在筛选项被裁剪后
+// 造成"没有任何高亮项"的悬空状态。
+const defaultScope: 'all' | 'mine' = HIDDEN_RESOURCE_SCOPE_MINE
+  ? 'all'
+  : (authStore.hasRole('contributor') ? 'mine' : 'all')
 const { scope: spaceSelection, creator: creatorFilter, query: keyword } = useListUrlState({
   defaultScope,
   defaultCreator: 'all',
@@ -1179,6 +1186,12 @@ const handleOpenAgentEditor = (event: CustomEvent) => {
 
 // 选中空间时请求该空间内全部智能体（含我共享的）
 watch(spaceSelection, (val) => {
+  // 「本空间」(mine) 筛选项已裁剪，但旧书签/外链仍可能带 ?scope=mine。
+  // 归一到 "all"，否则筛选项全部未高亮、页面停在 mine 视图上无从切换。
+  if (HIDDEN_RESOURCE_SCOPE_MINE && val === 'mine') {
+    spaceSelection.value = 'all'
+    return
+  }
   if (!val || RESERVED_SCOPES.has(val)) {
     spaceAgentsList.value = []
     return

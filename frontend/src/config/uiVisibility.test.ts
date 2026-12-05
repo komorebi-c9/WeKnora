@@ -5,10 +5,40 @@ import test from 'node:test'
 import { INTEGRATION_PREVIEW_ITEMS } from './integrations'
 import { integrationSectionKey } from './settingsRoute'
 import { HIDDEN_SETTINGS_NAV_KEYS, SETTINGS_NAV_GROUP_KEYS } from './settingsAccess'
-import { HIDDEN_SIDEBAR_ITEM_KEYS, HIDDEN_SIDEBAR_ITEMS, HIDDEN_PARSER_ENGINE_NAMES, HIDDEN_KB_INFO_ROWS, HIDDEN_KB_CONFIG_SECTION_KEYS, HIDDEN_KB_STORAGE_MANAGE_INSTANCES, HIDDEN_SYSTEM_CREATE_USER, HIDDEN_SYSTEM_SETTING_KEYS, HIDDEN_SYSTEM_OTHER_SETTINGS_TAB, HIDDEN_SYSTEM_SECTION_TABS, HIDDEN_SYSTEM_PRIORITY_HINT } from './uiVisibility'
+import { HIDDEN_SIDEBAR_ITEM_KEYS, HIDDEN_SIDEBAR_ITEMS, HIDDEN_PARSER_ENGINE_NAMES, HIDDEN_KB_INFO_ROWS, HIDDEN_KB_CONFIG_SECTION_KEYS, HIDDEN_KB_STORAGE_MANAGE_INSTANCES, HIDDEN_SYSTEM_CREATE_USER, HIDDEN_SYSTEM_SETTING_KEYS, HIDDEN_SYSTEM_OTHER_SETTINGS_TAB, HIDDEN_SYSTEM_SECTION_TABS, HIDDEN_SYSTEM_PRIORITY_HINT, HIDDEN_SIDEBAR_PANEL, HIDDEN_NEW_USER_GUIDE, HIDDEN_RESOURCE_SCOPE_MINE, HIDDEN_KB_LIST_TITLE } from './uiVisibility'
 
 const settingsSource = readFileSync(
   new URL('../views/settings/Settings.vue', import.meta.url),
+  'utf8',
+)
+
+const platformLayoutSource = readFileSync(
+  new URL('../views/platform/index.vue', import.meta.url),
+  'utf8',
+)
+
+const contextualGuidesSource = readFileSync(
+  new URL('./contextualGuides.ts', import.meta.url),
+  'utf8',
+)
+
+const commandPaletteCommandsSource = readFileSync(
+  new URL('../components/GlobalCommandPalette/commands.ts', import.meta.url),
+  'utf8',
+)
+
+const resourceListToolbarSource = readFileSync(
+  new URL('../components/ResourceListToolbar.vue', import.meta.url),
+  'utf8',
+)
+
+const kbListSource = readFileSync(
+  new URL('../views/knowledge/KnowledgeBaseList.vue', import.meta.url),
+  'utf8',
+)
+
+const agentListSource = readFileSync(
+  new URL('../views/agent/AgentList.vue', import.meta.url),
   'utf8',
 )
 
@@ -200,5 +230,114 @@ test('the system settings priority hint icon and popover are hidden', () => {
     systemSettingsSource,
     /<t-popup v-if="!HIDDEN_SYSTEM_PRIORITY_HINT"/,
     '配置来源与优先级提示未按开关隐藏',
+  )
+})
+
+test('the whole sidebar panel is hidden', () => {
+  assert.equal(HIDDEN_SIDEBAR_PANEL, true)
+  assert.match(
+    platformLayoutSource,
+    /<Menu v-if="!HIDDEN_SIDEBAR_PANEL"/,
+    '左侧栏未按开关条件挂载',
+  )
+})
+
+test('the global new user guide is not mounted at all', () => {
+  assert.equal(HIDDEN_NEW_USER_GUIDE, true)
+  assert.match(
+    platformLayoutSource,
+    /<NewUserGuide v-if="!HIDDEN_NEW_USER_GUIDE"/,
+    '全局新手引导未按开关条件挂载',
+  )
+  // 引导不播完，情境引导就会一直等 isGlobalUserGuideDone() 的信号；
+  // 该函数必须在开关为 true 时直接放行，否则情境引导永不显示。
+  assert.match(
+    contextualGuidesSource,
+    /if \(HIDDEN_NEW_USER_GUIDE\) return true/,
+    'isGlobalUserGuideDone 未在全局引导关闭时短路放行',
+  )
+  // 监听 OPEN_NEW_USER_GUIDE_EVENT 的组件已不挂载，命令面板里的这条命令点了没反应。
+  assert.match(
+    commandPaletteCommandsSource,
+    /cmd\.id !== 'open-product-tour'/,
+    '命令面板未过滤掉「新手引导」命令',
+  )
+})
+
+test('the "本空间" resource scope is filtered out of the list toolbar', () => {
+  assert.equal(HIDDEN_RESOURCE_SCOPE_MINE, true)
+  assert.match(
+    resourceListToolbarSource,
+    /item\.value !== 'mine'/,
+    '筛选栏未按开关过滤掉「本空间」',
+  )
+})
+
+test('the default list scope falls back to "all" when the "本空间" scope is hidden', () => {
+  // mine 是 contributor 及以上角色的默认 scope。筛选项被裁剪后若默认值仍是
+  // mine，页面会停在 mine 视图上、却没有任何高亮的筛选项（无从切换）。
+  assert.match(
+    kbListSource,
+    /HIDDEN_RESOURCE_SCOPE_MINE\s*\?\s*'all'/,
+    '知识库页的默认 scope 未在开关打开时回落到 all',
+  )
+  assert.match(
+    agentListSource,
+    /HIDDEN_RESOURCE_SCOPE_MINE\s*\?\s*'all'/,
+    '智能体页的默认 scope 未在开关打开时回落到 all',
+  )
+  // 旧书签/外链可能带 ?scope=mine，进入后必须归一到 all。
+  assert.match(
+    kbListSource,
+    /HIDDEN_RESOURCE_SCOPE_MINE && val === 'mine'/,
+    '知识库页未把旧链接的 scope=mine 归一到 all',
+  )
+  assert.match(
+    agentListSource,
+    /HIDDEN_RESOURCE_SCOPE_MINE && val === 'mine'/,
+    '智能体页未把旧链接的 scope=mine 归一到 all',
+  )
+})
+
+test('the knowledge base list big title and its icon are hidden', () => {
+  assert.equal(HIDDEN_KB_LIST_TITLE, true)
+  assert.match(
+    kbListSource,
+    /<h2 v-if="!HIDDEN_KB_LIST_TITLE"/,
+    '知识库列表页的大标题未按开关隐藏',
+  )
+  // 副标题「管理和组织您的知识库…」必须保留。
+  assert.match(
+    kbListSource,
+    /class="header-subtitle"[^>]*>\{\{ \$t\('knowledgeList\.subtitle'\) \}\}/,
+    '知识库列表页的副标题被误删',
+  )
+})
+
+test('the knowledge base list subtitle shares one row with the action buttons', () => {
+  // 副标题与操作按钮组同处 .title-row：副标题在左、按钮组靠右。
+  const titleRowBlock = kbListSource.slice(
+    kbListSource.indexOf('<div class="title-row"'),
+    kbListSource.indexOf('</div>', kbListSource.indexOf('class="header-actions"')),
+  )
+  assert.ok(
+    titleRowBlock.includes('class="header-subtitle"'),
+    '副标题未移入标题行',
+  )
+  assert.ok(
+    titleRowBlock.includes('class="header-actions"'),
+    '操作按钮组未与副标题同处一行',
+  )
+  // 副标题承担右推（原 h2 的 margin-right:auto 角色），
+  // 且 h2 需显式归零，避免两处 auto 瓜分空间留出异常空隙。
+  assert.match(
+    kbListSource,
+    /\.header-subtitle \{[^}]*margin-right: auto;/,
+    '副标题未承担把按钮组推到右侧的角色',
+  )
+  assert.match(
+    kbListSource,
+    /h2 \{[^}]*margin-right: 0 !important;/,
+    '大标题未归零右推边距',
   )
 })

@@ -1,4 +1,7 @@
 import type { SpotlightGuideStep } from '@/types/spotlightGuide'
+// 同目录用相对路径导入：本文件会被 Node 原生 require 直接加载（部分 *.test.ts
+// 用 createRequire 求值它），@/ 别名不经 Vite 无法解析。
+import { HIDDEN_NEW_USER_GUIDE } from './uiVisibility'
 
 export const GLOBAL_USER_GUIDE_KEY = 'weknora:new-user-guide-done:v1'
 export const ASSISTANT_ENTRY_GUIDE_KEY = 'weknora:assistant-entry-guide-done:v0.9.0'
@@ -148,6 +151,10 @@ export function markContextualGuideDone(tourId: ContextualGuideTourId) {
 }
 
 export function isGlobalUserGuideDone(): boolean {
+  // 全局新手引导被整体裁剪时，不存在"等它播完"这回事：直接放行情境引导。
+  // 否则 ContextualGuide / TenantModelsGuide / AgentCreateContextualGuide 的
+  // 400ms 轮询会一直等不到信号，情境引导将永不显示。
+  if (HIDDEN_NEW_USER_GUIDE) return true
   // Page-specific tours wait until both the original tour and the new entry
   // introduction finish, so upgrading users never get two spotlight overlays.
   return localStorage.getItem(GLOBAL_USER_GUIDE_KEY) === '1'
