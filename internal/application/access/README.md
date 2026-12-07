@@ -76,6 +76,15 @@ creator management rights (including for a tenant Viewer), but never grants
 tenant-wide authority. Organization sharing is unchanged and is still resolved
 only for foreign-tenant KBs.
 
+`tenant.kb_grant_policy` (`WEKNORA_TENANT_KB_GRANT_POLICY`) selects the
+same-tenant default. `public` (the default) makes a KB with zero user-grant
+rows readable as `viewer` by every active member of its tenant; adding any
+grant row makes it restricted to the creator and the grantees again.
+`strict` keeps the original creator/explicit-grants-only rule. Write/admin
+checks still require an explicit `editor`/`owner` grant, creator ownership, or
+a privileged principal. The policy is resolved in `kbUserGrantService`, so
+HTTP lists, MCP visibility and service reads share one decision.
+
 ## Organization shares
 
 `KBSharePermissions` fixes the caller tenant and role for one operation and caches

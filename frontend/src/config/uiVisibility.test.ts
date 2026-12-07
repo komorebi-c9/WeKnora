@@ -5,7 +5,7 @@ import test from 'node:test'
 import { INTEGRATION_PREVIEW_ITEMS } from './integrations'
 import { integrationSectionKey } from './settingsRoute'
 import { HIDDEN_SETTINGS_NAV_KEYS, SETTINGS_NAV_GROUP_KEYS } from './settingsAccess'
-import { HIDDEN_SIDEBAR_ITEM_KEYS, HIDDEN_SIDEBAR_ITEMS, HIDDEN_PARSER_ENGINE_NAMES, HIDDEN_KB_INFO_ROWS, HIDDEN_KB_CONFIG_SECTION_KEYS, HIDDEN_KB_STORAGE_MANAGE_INSTANCES, HIDDEN_SYSTEM_CREATE_USER, HIDDEN_SYSTEM_SETTING_KEYS, HIDDEN_SYSTEM_OTHER_SETTINGS_TAB, HIDDEN_SYSTEM_SECTION_TABS, HIDDEN_SYSTEM_PRIORITY_HINT, HIDDEN_SIDEBAR_PANEL, HIDDEN_NEW_USER_GUIDE, HIDDEN_RESOURCE_SCOPE_MINE, HIDDEN_KB_LIST_TITLE } from './uiVisibility'
+import { HIDDEN_SIDEBAR_ITEM_KEYS, HIDDEN_SIDEBAR_ITEMS, HIDDEN_PARSER_ENGINE_NAMES, HIDDEN_KB_INFO_ROWS, HIDDEN_KB_CONFIG_SECTION_KEYS, HIDDEN_KB_STORAGE_MANAGE_INSTANCES, HIDDEN_KB_VECTOR_STORE_GO_SETTINGS, HIDDEN_SYSTEM_CREATE_USER, HIDDEN_SYSTEM_SETTING_KEYS, HIDDEN_SYSTEM_OTHER_SETTINGS_TAB, HIDDEN_SYSTEM_SECTION_TABS, HIDDEN_SYSTEM_PRIORITY_HINT, HIDDEN_SIDEBAR_PANEL, HIDDEN_NEW_USER_GUIDE, HIDDEN_RESOURCE_SCOPE_MINE, HIDDEN_KB_LIST_TITLE } from './uiVisibility'
 
 const settingsSource = readFileSync(
   new URL('../views/settings/Settings.vue', import.meta.url),
@@ -59,6 +59,11 @@ const kbEditorSource = readFileSync(
 
 const kbStorageSettingsSource = readFileSync(
   new URL('../views/knowledge/settings/KBStorageSettings.vue', import.meta.url),
+  'utf8',
+)
+
+const kbVectorStoreSettingsSource = readFileSync(
+  new URL('../views/knowledge/settings/KBVectorStoreSettings.vue', import.meta.url),
   'utf8',
 )
 
@@ -167,6 +172,23 @@ test('the datasource menu and panel honor the hidden KB section switch', () => {
     kbEditorSource,
     /currentSection === 'datasource' && !isKbSectionHidden\('datasource'\)/,
     'datasource 面板未接入隐藏开关',
+  )
+})
+
+test('only the go-to vector store settings link is hidden', () => {
+  assert.ok(
+    !new Set<string>(HIDDEN_KB_CONFIG_SECTION_KEYS).has('vectorStore'),
+    '不应隐藏向量存储菜单',
+  )
+  assert.ok(
+    kbEditorSource.includes("{ key: 'vectorStore', icon: 'data-base'"),
+    '向量存储菜单未保留',
+  )
+  assert.equal(HIDDEN_KB_VECTOR_STORE_GO_SETTINGS, true)
+  assert.match(
+    kbVectorStoreSettingsSource,
+    /v-if="!HIDDEN_KB_VECTOR_STORE_GO_SETTINGS"[\s\S]*?goGlobalSettings/,
+    '「前往向量存储设置」链接未按开关隐藏',
   )
 })
 
@@ -299,45 +321,46 @@ test('the default list scope falls back to "all" when the "本空间" scope is h
   )
 })
 
-test('the knowledge base list big title and its icon are hidden', () => {
+test('the knowledge base list big title is hidden without rendering the subtitle', () => {
   assert.equal(HIDDEN_KB_LIST_TITLE, true)
   assert.match(
     kbListSource,
-    /<h2 v-if="!HIDDEN_KB_LIST_TITLE"/,
-    '知识库列表页的大标题未按开关隐藏',
+    /<div v-if="!HIDDEN_KB_LIST_TITLE" class="header"/,
+    '知识库列表页的大标题行未按开关隐藏',
   )
-  // 副标题「管理和组织您的知识库…」必须保留。
-  assert.match(
+  assert.doesNotMatch(
     kbListSource,
-    /class="header-subtitle"[^>]*>\{\{ \$t\('knowledgeList\.subtitle'\) \}\}/,
-    '知识库列表页的副标题被误删',
+    /class="header-subtitle"/,
+    '知识库列表页的副标题未删除',
+  )
+  assert.doesNotMatch(
+    kbListSource,
+    /\$t\('knowledgeList\.subtitle'\)/,
+    '知识库列表页仍在渲染副标题文案',
   )
 })
 
-test('the knowledge base list subtitle shares one row with the action buttons', () => {
-  // 副标题与操作按钮组同处 .title-row：副标题在左、按钮组靠右。
-  const titleRowBlock = kbListSource.slice(
-    kbListSource.indexOf('<div class="title-row"'),
-    kbListSource.indexOf('</div>', kbListSource.indexOf('class="header-actions"')),
-  )
+test('the knowledge base list actions sit after the search box', () => {
+  // ResourceListToolbar 的 actions 插槽必须紧跟搜索框，避免按钮回到标题行。
+  const searchIndex = resourceListToolbarSource.indexOf('class="search-input"')
+  const actionsSlotIndex = resourceListToolbarSource.indexOf('<slot name="actions" />')
   assert.ok(
-    titleRowBlock.includes('class="header-subtitle"'),
-    '副标题未移入标题行',
+    searchIndex >= 0 && actionsSlotIndex > searchIndex,
+    'toolbar 的 actions 插槽未放在搜索框之后',
   )
+
+  const toolbarStart = kbListSource.indexOf('<ResourceListToolbar')
+  const toolbarEnd = kbListSource.indexOf('</ResourceListToolbar>', toolbarStart)
+  assert.ok(toolbarStart >= 0 && toolbarEnd > toolbarStart, '知识库页未渲染 ResourceListToolbar')
+  const toolbarBlock = kbListSource.slice(toolbarStart, toolbarEnd)
+  assert.match(toolbarBlock, /<template #actions>/, '知识库页未使用 toolbar 的 actions 插槽')
+  assert.doesNotMatch(kbListSource, /class="header-actions"/, '操作按钮组仍留在标题行')
+
+  const sortIndex = toolbarBlock.indexOf('<ResourceSortControl')
+  const createIndex = toolbarBlock.indexOf("$t('knowledgeList.create')")
+  const settingsIndex = toolbarBlock.indexOf("$t('general.allSettings')")
   assert.ok(
-    titleRowBlock.includes('class="header-actions"'),
-    '操作按钮组未与副标题同处一行',
-  )
-  // 副标题承担右推（原 h2 的 margin-right:auto 角色），
-  // 且 h2 需显式归零，避免两处 auto 瓜分空间留出异常空隙。
-  assert.match(
-    kbListSource,
-    /\.header-subtitle \{[^}]*margin-right: auto;/,
-    '副标题未承担把按钮组推到右侧的角色',
-  )
-  assert.match(
-    kbListSource,
-    /h2 \{[^}]*margin-right: 0 !important;/,
-    '大标题未归零右推边距',
+    sortIndex >= 0 && createIndex > sortIndex && settingsIndex > createIndex,
+    '排序 / 新建知识库 / 全部设置未按该顺序出现在搜索框后',
   )
 })

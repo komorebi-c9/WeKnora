@@ -210,6 +210,25 @@ func TestMCPVisibleKnowledgeBaseIDs(t *testing.T) {
 		}
 	})
 
+	t.Run("public policy surfaces grantless knowledge bases", func(t *testing.T) {
+		publicGrants := &fakeMCPGrantService{granted: map[string]types.KBUserRole{
+			"kb-hidden": types.KBUserRoleViewer,
+		}}
+		got, err := mcpVisibleKnowledgeBaseIDs(
+			context.Background(), kbSvc, publicGrants, user, types.TenantRoleContributor, ep,
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		seen := map[string]bool{}
+		for _, id := range got {
+			seen[id] = true
+		}
+		if !seen["kb-hidden"] || !seen["kb-own"] {
+			t.Fatalf("public policy must keep grantless KBs visible, got %v", got)
+		}
+	})
+
 	t.Run("contributor is narrowed by the endpoint cap", func(t *testing.T) {
 		grants := &fakeMCPGrantService{granted: map[string]types.KBUserRole{
 			"kb-granted": types.KBUserRoleViewer,

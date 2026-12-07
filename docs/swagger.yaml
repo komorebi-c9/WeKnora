@@ -11487,6 +11487,11 @@ definitions:
     properties:
       complex_password_enabled:
         type: boolean
+      kb_grant_policy:
+        enum:
+        - strict
+        - public
+        type: string
       registration_mode:
         type: string
       success:

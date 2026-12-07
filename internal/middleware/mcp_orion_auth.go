@@ -164,7 +164,9 @@ func MCPOrionAuthWithResolver(
 // mcpVisibleKnowledgeBaseIDs mirrors the HTTP knowledge-base list rule:
 // administrators reach the whole workspace (or the endpoint's pinned cap),
 // everyone else reaches knowledge bases they created themselves plus the
-// explicit per-user grants, always narrowed by the endpoint's own cap.
+// explicit per-user grants. Under the public KB grant policy, grant-less
+// knowledge bases are visible to every active member as viewers. The result
+// is always narrowed by the endpoint's own cap.
 func mcpVisibleKnowledgeBaseIDs(
 	ctx context.Context,
 	kbService interfaces.KnowledgeBaseService,

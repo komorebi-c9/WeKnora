@@ -40194,6 +40194,13 @@
                 "complex_password_enabled": {
                     "type": "boolean"
                 },
+                "kb_grant_policy": {
+                    "type": "string",
+                    "enum": [
+                        "strict",
+                        "public"
+                    ]
+                },
                 "registration_mode": {
                     "type": "string"
                 },

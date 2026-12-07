@@ -1,42 +1,43 @@
 <template>
   <div class="kb-list-container">
     <div class="kb-list-content">
-      <div class="header" style="--wails-draggable: drag">
+      <div v-if="!HIDDEN_KB_LIST_TITLE" class="header" style="--wails-draggable: drag">
         <div class="header-title" style="--wails-draggable: drag">
           <div class="title-row" style="--wails-draggable: drag">
-            <!-- 列表页大标题「知识库」+ 图标：可按交付需要裁剪 -->
-            <h2 v-if="!HIDDEN_KB_LIST_TITLE" style="--wails-draggable: drag">
+            <!-- 列表页大标题「知识库」+ 图标：可按交付需要裁剪；隐藏时整行不渲染，避免留下空占位 -->
+            <h2 style="--wails-draggable: drag">
               <ResourceIcon type="knowledge" :size="24" />
               {{ $t('knowledgeBase.title') }}
             </h2>
-            <!-- 副标题与右侧操作按钮同处一行：副标题在左，按钮组靠右 -->
-            <p class="header-subtitle" style="--wails-draggable: drag">{{ $t('knowledgeList.subtitle') }}</p>
-            <div class="header-actions" :class="{ 'header-actions-lite': authStore.isLiteMode }" style="--wails-draggable: no-drag">
-              <ResourceListToolbar v-if="authStore.isLiteMode" hide-scopes v-model="spaceSelection" v-model:query="keyword" />
-              <ResourceSortControl v-model="selectedResourceSort" />
-              <t-tooltip v-if="authStore.hasRole('contributor')" :content="$t('knowledgeList.create')" placement="bottom">
-                 <t-button variant="text" theme="default" size="small" class="header-action-btn"
-                   data-guide="kb-list-create" style="--wails-draggable: no-drag" @click="handleCreateKnowledgeBase">
-                   <template #icon><t-icon name="folder-add" size="16px" /></template>
-                  {{ $t('knowledgeList.create') }}
-                 </t-button>
-               </t-tooltip>
-               <!-- 全部设置：左侧栏已隐藏后，全局设置抽屉的唯一常驻入口。
-                    不套 contributor 角色限制——设置页 general 分区对 viewer 也开放。 -->
-               <t-tooltip :content="$t('general.allSettings')" placement="bottom">
-                 <t-button variant="text" theme="default" size="small" class="header-action-btn"
-                   data-guide="kb-list-settings" style="--wails-draggable: no-drag" @click="handleOpenAllSettings">
-                   <template #icon><t-icon name="setting" size="16px" /></template>
-                  {{ $t('general.allSettings') }}
-                 </t-button>
-               </t-tooltip>
-             </div>
           </div>
         </div>
       </div>
-      <ResourceListToolbar v-if="!authStore.isLiteMode" v-model="spaceSelection" v-model:query="keyword" :count-all="allKnowledgeBases"
-      :count-mine="kbs.length" :count-by-org="effectiveSharedCountByOrg" :count-favorites="kbFavoritesCount"
-      :count-recents="kbRecentsCount" />
+      <!-- 筛选/搜索行：操作按钮跟随搜索框，按交付要求收进 toolbar 的 actions 槽位 -->
+      <ResourceListToolbar v-model="spaceSelection" v-model:query="keyword" :hide-scopes="authStore.isLiteMode"
+        :count-all="allKnowledgeBases" :count-mine="kbs.length" :count-by-org="effectiveSharedCountByOrg"
+        :count-favorites="kbFavoritesCount" :count-recents="kbRecentsCount">
+        <template #actions>
+          <div class="kb-toolbar-actions" style="--wails-draggable: no-drag">
+            <ResourceSortControl v-model="selectedResourceSort" />
+            <t-tooltip v-if="authStore.hasRole('contributor')" :content="$t('knowledgeList.create')" placement="bottom">
+              <t-button variant="text" theme="default" size="small" class="header-action-btn"
+                data-guide="kb-list-create" style="--wails-draggable: no-drag" @click="handleCreateKnowledgeBase">
+                <template #icon><t-icon name="folder-add" size="16px" /></template>
+                {{ $t('knowledgeList.create') }}
+              </t-button>
+            </t-tooltip>
+            <!-- 全部设置：左侧栏已隐藏后，全局设置抽屉的唯一常驻入口。
+                 不套 contributor 角色限制——设置页 general 分区对 viewer 也开放。 -->
+            <t-tooltip :content="$t('general.allSettings')" placement="bottom">
+              <t-button variant="text" theme="default" size="small" class="header-action-btn"
+                data-guide="kb-list-settings" style="--wails-draggable: no-drag" @click="handleOpenAllSettings">
+                <template #icon><t-icon name="setting" size="16px" /></template>
+                {{ $t('general.allSettings') }}
+              </t-button>
+            </t-tooltip>
+          </div>
+        </template>
+      </ResourceListToolbar>
       <div class="kb-list-main">
         <EmptyState v-if="keyword.trim() && !(loading || spaceKbsLoading) && visibleResultCount === 0" icon="search"
           :title="$t('common.noResult')">
@@ -1645,7 +1646,6 @@ watch(keyword, () => { collapsedKbSections.value = new Set() })
     gap: 4px;
   }
 
-  // 副标题已移入标题行，标题容器下只剩这一行。
   .title-row {
     display: flex;
     align-items: center;
@@ -1657,10 +1657,6 @@ watch(keyword, () => { collapsedKbSections.value = new Set() })
     align-items: center;
     gap: 8px;
     margin: 0;
-    // mixin 里的 h2 margin-right:auto 规则在本文件末尾展开、优先级更高。
-    // 副标题移入标题行后由它统一承担右推，这里显式归零以免两处 auto
-    // 瓜分剩余空间、在大标题与副标题之间留出异常空隙。
-    margin-right: 0 !important;
     color: var(--td-text-color-primary);
     font-family: var(--app-font-family);
     font-size: var(--app-text-4xl);
@@ -1681,45 +1677,39 @@ watch(keyword, () => { collapsedKbSections.value = new Set() })
   background: var(--td-bg-color-container);
 }
 
-.header-subtitle {
-  margin: 0;
-  // 副标题已移入标题行：由它承担右推，把右侧操作按钮组推到最右。
-  // （原先大标题 h2 的 margin-right:auto 就是这个角色。）
-  margin-right: auto;
-  color: var(--td-text-color-placeholder);
-  font-family: var(--app-font-family);
-  font-size: var(--app-text-base);
-  font-weight: 400;
-  line-height: 20px;
-}
-
-.header-actions {
-  display: flex;
+.kb-toolbar-actions {
+  display: inline-flex;
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
 }
 
 .header-action-btn {
-  padding: 0;
-  min-width: 28px;
-  width: 28px;
-  height: 28px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 12px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--td-bg-color-secondarycontainer);
+  gap: 6px;
+  background: var(--td-bg-color-container);
   border: 1px solid var(--td-component-stroke);
   border-radius: var(--app-radius-sm);
-  color: var(--td-text-color-secondary);
+  color: var(--td-text-color-primary);
+  font-size: var(--app-text-md);
   cursor: pointer;
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--td-bg-color-container) 72%, transparent);
+  box-shadow: none;
   transition: background var(--app-motion-base), border-color var(--app-motion-base), color var(--app-motion-base);
 
   &:hover {
-    background: var(--td-bg-color-secondarycontainer);
+    background: var(--td-bg-color-container-hover);
     border-color: var(--td-component-stroke);
     color: var(--td-text-color-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--td-brand-color);
+    outline-offset: 2px;
   }
 
   :deep(.t-icon),

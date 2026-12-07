@@ -34,6 +34,7 @@ type KBUserGrantService interface {
 	CheckPermission(ctx context.Context, kbID, userID string, tenantID uint64) (types.KBUserRole, bool, error)
 	PermissionsByKnowledgeBaseIDs(ctx context.Context, userID string, tenantID uint64, kbIDs []string) (map[string]types.KBUserRole, error)
 	VisibleKnowledgeBaseIDs(ctx context.Context, userID string, tenantID uint64) (map[string]types.KBUserRole, error)
+	PublicKnowledgeBaseIDs(ctx context.Context, userID string, tenantID uint64, kbIDs []string) (map[string]bool, error)
 	CountByKnowledgeBaseIDs(ctx context.Context, kbIDs []string) (map[string]int64, error)
 	DeleteByKnowledgeBaseID(ctx context.Context, kbID string) error
 	DeleteByUserAndTenant(ctx context.Context, userID string, tenantID uint64) error

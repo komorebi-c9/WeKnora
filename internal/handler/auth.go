@@ -913,10 +913,15 @@ func (h *AuthHandler) GetAuthConfig(c *gin.Context) {
 		h.configInfo,
 		h.systemSettingSvc,
 	)
+	kbGrantPolicy := config.KBGrantPolicyPublic
+	if h.configInfo != nil && h.configInfo.Tenant != nil && strings.TrimSpace(h.configInfo.Tenant.KBGrantPolicy) != "" {
+		kbGrantPolicy = strings.ToLower(strings.TrimSpace(h.configInfo.Tenant.KBGrantPolicy))
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"success":                  true,
 		"registration_mode":        mode,
 		"complex_password_enabled": complexPasswordEnabled,
+		"kb_grant_policy":          kbGrantPolicy,
 		// Orion SSO projection. The SPA uses these two flags to decide whether
 		// to render the local login form or the "reopen from Orion" page.
 		// Neither the Orion base URL nor any credential is exposed here.

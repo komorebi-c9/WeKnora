@@ -21,6 +21,11 @@
         </div>
       </div>
       <p class="share-panel-desc">{{ $t('knowledgeEditor.share.user.description') }}</p>
+      <p class="share-panel-desc">
+        {{ $t(kbGrantPolicy === 'public'
+          ? 'knowledgeEditor.share.user.policyPublicTip'
+          : 'knowledgeEditor.share.user.policyStrictTip') }}
+      </p>
     </div>
 
     <div class="share-panel-list-wrap">
@@ -139,6 +144,7 @@ import { ref, computed, watch } from 'vue'
 import { MessagePlugin } from 'tdesign-vue-next'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
+import { getAuthConfig } from '@/api/auth'
 import {
   createKBUserGrant,
   deleteKBUserGrant,
@@ -179,6 +185,7 @@ const selectedUserId = ref('')
 const selectedPermission = ref<KBUserRole>('viewer')
 const grants = ref<KBUserGrant[]>([])
 const members = ref<TenantMember[]>([])
+const kbGrantPolicy = ref<'strict' | 'public'>('public')
 
 const availableMembers = computed(() => {
   const granted = new Set(grants.value.map(item => item.user_id))
@@ -232,6 +239,11 @@ async function loadMembers() {
   } finally {
     loadingMembers.value = false
   }
+}
+
+async function loadPolicy() {
+  const config = await getAuthConfig()
+  kbGrantPolicy.value = config.kb_grant_policy === 'strict' ? 'strict' : 'public'
 }
 
 async function loadGrants() {
@@ -290,7 +302,7 @@ async function handleRevoke(grant: KBUserGrant) {
 
 watch(() => props.kbId, async (newKbId) => {
   if (newKbId) {
-    await Promise.all([loadMembers(), loadGrants()])
+    await Promise.all([loadMembers(), loadGrants(), loadPolicy()])
   }
 }, { immediate: true })
 </script>

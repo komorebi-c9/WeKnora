@@ -745,7 +745,7 @@ export default {
     sections: {
       pinned: 'Pinned',
       mine: 'Created by me',
-      tenantOthers: 'Workspace · Other members',
+      tenantOthers: 'Shared Space · Other members',
       tenantReadonly: 'Workspace · View only',
       sharedByMe: 'Shared by me',
       sharedEditable: 'Shared with me · Can edit',
@@ -1307,6 +1307,8 @@ export default {
         hintTitle: 'About member grants',
         tip1: 'Granted users will see this knowledge base directly in their list.',
         tip2: 'Owners have the same management rights as the creator; editors can modify content; viewers can only search and chat.',
+        policyStrictTip: 'Current policy: users without a grant cannot see this knowledge base.',
+        policyPublicTip: 'Current policy: everyone can view it read-only while no grants exist; adding any grant limits access to the creator and granted users.',
         sharedTo: 'Granted users',
         searchPlaceholder: 'Search members',
         addShare: 'Grant access',

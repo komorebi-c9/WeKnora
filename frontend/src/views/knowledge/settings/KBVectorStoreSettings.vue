@@ -55,6 +55,7 @@
           </t-select>
           <p class="option-hint">{{ $t('kbSettings.vectorStore.immutableHint') }}</p>
           <a
+            v-if="!HIDDEN_KB_VECTOR_STORE_GO_SETTINGS"
             href="javascript:void(0)"
             class="go-settings"
             @click.prevent="goToVectorStoreSettings"
@@ -95,6 +96,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { HIDDEN_KB_VECTOR_STORE_GO_SETTINGS } from '@/config/uiVisibility'
 import { useUIStore } from '@/stores/ui'
 import { listVectorStores, type VectorStoreEntity } from '@/api/vector-store'
 import type { VectorStoreSource, VectorStoreStatus } from '@/api/knowledge-base'

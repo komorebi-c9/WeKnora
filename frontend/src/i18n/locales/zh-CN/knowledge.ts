@@ -496,6 +496,8 @@ export default {
         hintTitle: '成员授权说明',
         tip1: '被授权用户将直接在其知识库列表中看到此知识库。',
         tip2: '所有者拥有与知识库创建者相同的管理权限；编辑者可修改内容；只读用户仅可检索和问答。',
+        policyStrictTip: '当前策略：未被授权的用户无法看到此知识库。',
+        policyPublicTip: '当前策略：授权人为空时所有成员可只读查看；添加任一授权人后，仅创建者和被授权人可见。',
         sharedTo: '已授权用户',
         searchPlaceholder: '搜索成员',
         addShare: '授权用户',
@@ -1062,7 +1064,7 @@ export default {
     sections: {
       pinned: '置顶',
       mine: '我创建的',
-      tenantOthers: '本空间 · 其他成员',
+      tenantOthers: '共享空间其他成员',
       tenantReadonly: '本空间 · 仅查看',
       sharedByMe: '我共享的',
       sharedEditable: '共享给我 · 可编辑',

@@ -278,6 +278,14 @@ type ImageProcessingConfig struct {
 	EnableMultimodal bool `yaml:"enable_multimodal" json:"enable_multimodal"`
 }
 
+// KB grant policy values select how same-tenant KB visibility is resolved.
+// public is the default: KBs without any user grant are readable by all
+// active members. strict keeps the original creator/explicit-grants-only rule.
+const (
+	KBGrantPolicyStrict = "strict"
+	KBGrantPolicyPublic = "public"
+)
+
 // TenantConfig 空间配置
 type TenantConfig struct {
 	DefaultSessionName        string `yaml:"default_session_name"        json:"default_session_name"`
@@ -295,6 +303,10 @@ type TenantConfig struct {
 	//   pointer true  — enforcement on (the new default).
 	// Read through IsRBACEnforced so callers stay nil-safe.
 	EnableRBAC *bool `yaml:"enable_rbac" json:"enable_rbac"`
+	// KBGrantPolicy controls intra-tenant KB visibility. See
+	// KBGrantPolicyStrict / KBGrantPolicyPublic. Empty means public after
+	// applyAuthAndTenantDefaults normalizes the config.
+	KBGrantPolicy string `yaml:"kb_grant_policy" json:"kb_grant_policy" mapstructure:"kb_grant_policy"`
 	// MaxOwnedPerUser caps how many tenants a single non-superuser can
 	// create (and Own) via self-service POST /tenants. Counts only Owner
 	// memberships so being invited as Admin/Editor/Viewer in another
@@ -326,6 +338,17 @@ func (t *TenantConfig) IsRBACEnforced() bool {
 		return true
 	}
 	return *t.EnableRBAC
+}
+
+// IsKBPublicByDefault reports whether KBs without user grants are readable by
+// all active members of the tenant. Nil/empty configs use the public default;
+// only an explicit strict value opts out.
+func (t *TenantConfig) IsKBPublicByDefault() bool {
+	if t == nil {
+		return true
+	}
+	policy := strings.TrimSpace(t.KBGrantPolicy)
+	return policy == "" || strings.EqualFold(policy, KBGrantPolicyPublic)
 }
 
 // IsSelfServiceCreationEnabled reports whether ordinary users may create
@@ -795,12 +818,18 @@ func LoadConfig() (*Config, error) {
 	// LoadConfig runs before the logger sink is wired in the dig graph.
 	rbacOn := cfg.Tenant.IsRBACEnforced()
 	xtAccess := cfg.Tenant != nil && cfg.Tenant.EnableCrossTenantAccess
+	kbPolicy := ""
+	if cfg.Tenant != nil {
+		kbPolicy = cfg.Tenant.KBGrantPolicy
+	}
 	fmt.Printf(
-		"[config] tenant RBAC enforcement: enable_rbac=%v cross_tenant_access=%v "+
-			"(env: WEKNORA_TENANT_ENABLE_RBAC=%q WEKNORA_TENANT_ENABLE_CROSS_TENANT_ACCESS=%q)\n",
-		rbacOn, xtAccess,
+		"[config] tenant RBAC enforcement: enable_rbac=%v cross_tenant_access=%v kb_grant_policy=%s "+
+			"(env: WEKNORA_TENANT_ENABLE_RBAC=%q WEKNORA_TENANT_ENABLE_CROSS_TENANT_ACCESS=%q "+
+			"WEKNORA_TENANT_KB_GRANT_POLICY=%q)\n",
+		rbacOn, xtAccess, kbPolicy,
 		os.Getenv("WEKNORA_TENANT_ENABLE_RBAC"),
 		os.Getenv("WEKNORA_TENANT_ENABLE_CROSS_TENANT_ACCESS"),
+		os.Getenv("WEKNORA_TENANT_KB_GRANT_POLICY"),
 	)
 
 	return &cfg, nil
@@ -853,6 +882,14 @@ func ValidateConfig(cfg *Config) error {
 		if tenantMode != "" && tenantMode != AuthDefaultTenantModeCreatePersonal && tenantMode != AuthDefaultTenantModeTenantless {
 			errs = append(errs, fmt.Sprintf("auth.default_tenant_mode must be %q or %q, got %q",
 				AuthDefaultTenantModeCreatePersonal, AuthDefaultTenantModeTenantless, tenantMode))
+		}
+	}
+
+	if cfg.Tenant != nil {
+		policy := strings.ToLower(strings.TrimSpace(cfg.Tenant.KBGrantPolicy))
+		if policy != "" && policy != KBGrantPolicyStrict && policy != KBGrantPolicyPublic {
+			errs = append(errs, fmt.Sprintf("tenant.kb_grant_policy must be %q or %q, got %q",
+				KBGrantPolicyStrict, KBGrantPolicyPublic, cfg.Tenant.KBGrantPolicy))
 		}
 	}
 
@@ -1124,6 +1161,8 @@ func applyAgentEnvOverrides(cfg *Config) {
 //   - tenant.enable_rbac      -> true (enforce role checks unless an
 //     operator explicitly opts into the logging-only rollout window via
 //     config.yaml `enable_rbac: false` or `WEKNORA_TENANT_ENABLE_RBAC=false`).
+//   - tenant.kb_grant_policy  -> "public" (grant-less KBs readable by all
+//     active members; set "strict" to keep the creator/explicit-grants rule).
 //   - tenant.self_service_creation_enabled -> true (preserves ordinary
 //     authenticated users' ability to create workspaces).
 //
@@ -1132,6 +1171,7 @@ func applyAgentEnvOverrides(cfg *Config) {
 //   - WEKNORA_AUTH_COMPLEX_PASSWORD_ENABLED (boolean)
 //   - WEKNORA_TENANT_SELF_SERVICE_CREATION_ENABLED (boolean)
 //   - WEKNORA_TENANT_ENABLE_RBAC      ("true"/"false", case-insensitive)
+//   - WEKNORA_TENANT_KB_GRANT_POLICY  ("strict"/"public", case-insensitive)
 //   - WEKNORA_TENANT_ENABLE_CROSS_TENANT_ACCESS ("true"/"false", case-insensitive).
 //     Read explicitly because viper.AutomaticEnv has no SetEnvPrefix, so the
 //     WEKNORA_-prefixed var is not bound to the nested struct automatically.
@@ -1192,6 +1232,20 @@ func applyAuthAndTenantDefaults(cfg *Config) {
 		on := true
 		cfg.Tenant.EnableRBAC = &on
 	}
+
+	// WEKNORA_TENANT_KB_GRANT_POLICY must be read explicitly for the same
+	// reason as the RBAC/tenant env vars above: viper.AutomaticEnv has no
+	// SetEnvPrefix, so the WEKNORA_-prefixed var is not bound to the nested
+	// struct field. Invalid values are kept so ValidateConfig can reject
+	// them instead of silently falling back to the permissive mode.
+	policy := strings.ToLower(strings.TrimSpace(cfg.Tenant.KBGrantPolicy))
+	if value := strings.TrimSpace(os.Getenv("WEKNORA_TENANT_KB_GRANT_POLICY")); value != "" {
+		policy = strings.ToLower(value)
+	}
+	if policy == "" {
+		policy = KBGrantPolicyPublic
+	}
+	cfg.Tenant.KBGrantPolicy = policy
 
 	// WEKNORA_TENANT_ENABLE_CROSS_TENANT_ACCESS mirrors the RBAC switch above.
 	// It must be read explicitly: viper.AutomaticEnv has no SetEnvPrefix, so the

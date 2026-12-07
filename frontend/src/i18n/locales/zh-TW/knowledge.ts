@@ -496,6 +496,8 @@ export default {
         hintTitle: '成員授權說明',
         tip1: '被授權使用者將直接在其知識庫清單中看到此知識庫。',
         tip2: '所有者擁有與知識庫建立者相同的管理權限；編輯者可修改內容；唯讀使用者僅可檢索和問答。',
+        policyStrictTip: '目前策略：未獲授權的使用者無法看到此知識庫。',
+        policyPublicTip: '目前策略：授權人為空時，所有成員皆可唯讀檢視；新增任一授權人後，僅建立者與被授權人可見。',
         sharedTo: '已授權使用者',
         searchPlaceholder: '搜尋成員',
         addShare: '授權使用者',
@@ -1062,7 +1064,7 @@ export default {
     sections: {
       pinned: '置頂',
       mine: '我建立的',
-      tenantOthers: '本空間 · 其他成員',
+      tenantOthers: '共享空間其他成員',
       tenantReadonly: '本空間 · 僅查看',
       sharedByMe: '我共享的',
       sharedEditable: '共享給我 · 可編輯',

@@ -339,6 +339,13 @@ flowchart LR
 
 守卫成功后把 `(KB, 有效租户 ID, 权限)` 存入 context 并**改写请求的租户 ID 为有效租户**，下游 handler 无需感知 KB 是自有还是共享。变体 `KBAccessReadFromKnowledgeIDParam` / `...FromChunkIDParam` 支持从 knowledge / chunk ID 反查 KB。读路由最低 `OrgRoleViewer`，写路由最低 `OrgRoleEditor`。
 
+同空间内的成员可见性由 `kb_user_grants` 决定，并受 `tenant.kb_grant_policy` 控制：
+
+- `public`（默认）：没有任何授权成员的知识库，对同空间所有 active 成员只读可见；一旦添加任一授权成员，则恢复为仅创建者和被授权成员可见。
+- `strict`：只有创建者和显式授权成员可见，保持原有逻辑。
+
+写权限不受该策略影响，仍需创建者身份、显式 `editor`/`owner` 授权或更高权限。该项是部署级环境变量 `WEKNORA_TENANT_KB_GRANT_POLICY`，未设置时默认 `public`，修改后需重启服务；从 `public` 切到 `strict` 会立即收紧无授权知识库的可见范围。
+
 ### API Key 体系 {#_4-api-key-体系}
 
 #### 能力（Capabilities）清单 {#_4-1-能力-capabilities-清单}
@@ -484,6 +491,7 @@ sequenceDiagram
 | `auth.registration_mode` | `self_serve` / `invite_register` / `invite_only` | `self_serve` | 密码注册模式（DB system_settings 可热改） |
 | `auth.default_tenant_mode` | `create_personal` / `tenantless` | `create_personal` | 新用户是否自动建个人租户 |
 | `tenant.enable_rbac` | `true` / `false` | `true` | RBAC 强制执行 / 仅日志模式 |
+| `tenant.kb_grant_policy` / `WEKNORA_TENANT_KB_GRANT_POLICY` | `public` / `strict` | `public` | 同空间 KB 成员可见策略；`public` 下无授权人即全员只读可见 |
 | `JWT_SECRET`（环境变量） | 任意字符串 | 随机 32 字节 | JWT HMAC 密钥 |
 | `SYSTEM_AES_KEY`（环境变量） | AES 密钥 | 未设置 | API Key 明文落库加密 |
 | `oidc.*` | 见 [配置](#_5-1-配置) | 关闭 | OIDC 单点登录 |

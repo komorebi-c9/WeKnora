@@ -44,3 +44,31 @@ func TestLoadConfigParsesExpandedYAML(t *testing.T) {
 		})
 	}
 }
+
+func TestKBGrantPolicyDefaultsAndEnvOverride(t *testing.T) {
+	t.Setenv("WEKNORA_TENANT_KB_GRANT_POLICY", "")
+	cfg := &Config{}
+	applyAuthAndTenantDefaults(cfg)
+	require.Equal(t, KBGrantPolicyPublic, cfg.Tenant.KBGrantPolicy)
+	require.True(t, cfg.Tenant.IsKBPublicByDefault())
+	require.NoError(t, ValidateConfig(cfg))
+
+	t.Setenv("WEKNORA_TENANT_KB_GRANT_POLICY", "STRICT")
+	cfg = &Config{}
+	applyAuthAndTenantDefaults(cfg)
+	require.Equal(t, KBGrantPolicyStrict, cfg.Tenant.KBGrantPolicy)
+	require.False(t, cfg.Tenant.IsKBPublicByDefault())
+	require.NoError(t, ValidateConfig(cfg))
+
+	t.Setenv("WEKNORA_TENANT_KB_GRANT_POLICY", "PUBLIC")
+	cfg = &Config{}
+	applyAuthAndTenantDefaults(cfg)
+	require.Equal(t, KBGrantPolicyPublic, cfg.Tenant.KBGrantPolicy)
+	require.True(t, cfg.Tenant.IsKBPublicByDefault())
+	require.NoError(t, ValidateConfig(cfg))
+
+	t.Setenv("WEKNORA_TENANT_KB_GRANT_POLICY", "typo")
+	cfg = &Config{}
+	applyAuthAndTenantDefaults(cfg)
+	require.ErrorContains(t, ValidateConfig(cfg), "tenant.kb_grant_policy")
+}

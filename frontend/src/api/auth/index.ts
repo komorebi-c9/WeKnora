@@ -278,6 +278,8 @@ export interface AuthConfigResponse {
   login_fallback_enabled?: boolean
   /** Orion 接管模型目录：模型页只读，所有模型来自 Orion。 */
   orion_model_enabled?: boolean
+  /** 知识库授权策略：strict=仅创建者与显式授权人可见；public=无授权人时同空间可见。 */
+  kb_grant_policy?: 'strict' | 'public' | string
 }
 
 export async function getAuthConfig(): Promise<AuthConfigResponse> {

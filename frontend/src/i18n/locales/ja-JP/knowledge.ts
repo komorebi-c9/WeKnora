@@ -745,7 +745,7 @@ export default {
     sections: {
       pinned: '固定済み',
       mine: '自分が作成',
-      tenantOthers: 'ワークスペース・他のメンバー',
+      tenantOthers: '共有スペース・他のメンバー',
       tenantReadonly: 'ワークスペース・閲覧のみ',
       sharedByMe: '自分が共有',
       sharedEditable: '自分に共有・編集可能',
@@ -1307,6 +1307,8 @@ export default {
         hintTitle: 'メンバー権限について',
         tip1: '権限が付与されたユーザーの一覧に、このナレッジベースが直接表示されます。',
         tip2: '所有者は作成者と同じ管理権限、編集者はコンテンツ変更、閲覧者は検索とQ&Aのみ可能です。',
+        policyStrictTip: '現在のポリシー：権限のないユーザーはこのナレッジベースを見ることができません。',
+        policyPublicTip: '現在のポリシー：権限者がいない場合、全員が読み取り専用で閲覧できます。権限を追加すると、作成者と権限者のみが見えます。',
         sharedTo: '付与済みユーザー',
         searchPlaceholder: 'メンバーを検索',
         addShare: 'ユーザーを付与',

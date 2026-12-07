@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Tencent/WeKnora/internal/application/repository"
+	"github.com/Tencent/WeKnora/internal/config"
 	"github.com/Tencent/WeKnora/internal/logger"
 	"github.com/Tencent/WeKnora/internal/types"
 	"github.com/Tencent/WeKnora/internal/types/interfaces"
@@ -25,11 +26,12 @@ var (
 // kbUserGrantService implements intra-tenant, per-user KB ACL rules. It never
 // touches organization shares; those remain an independent cross-tenant path.
 type kbUserGrantService struct {
-	grantRepo  interfaces.KBUserGrantRepository
-	kbRepo     interfaces.KnowledgeBaseRepository
-	memberRepo interfaces.TenantMemberRepository
-	userRepo   interfaces.UserRepository
-	audit      interfaces.AuditLogService
+	grantRepo       interfaces.KBUserGrantRepository
+	kbRepo          interfaces.KnowledgeBaseRepository
+	memberRepo      interfaces.TenantMemberRepository
+	userRepo        interfaces.UserRepository
+	audit           interfaces.AuditLogService
+	publicByDefault bool
 }
 
 func NewKBUserGrantService(
@@ -38,14 +40,47 @@ func NewKBUserGrantService(
 	memberRepo interfaces.TenantMemberRepository,
 	userRepo interfaces.UserRepository,
 	audit interfaces.AuditLogService,
+	cfg *config.Config,
 ) interfaces.KBUserGrantService {
 	return &kbUserGrantService{
-		grantRepo:  grantRepo,
-		kbRepo:     kbRepo,
-		memberRepo: memberRepo,
-		userRepo:   userRepo,
-		audit:      audit,
+		grantRepo:       grantRepo,
+		kbRepo:          kbRepo,
+		memberRepo:      memberRepo,
+		userRepo:        userRepo,
+		audit:           audit,
+		publicByDefault: cfg != nil && cfg.Tenant.IsKBPublicByDefault(),
 	}
+}
+
+// publicKBRoles returns viewer roles for tenant KBs that have no user grant
+// rows when the deployment opted into the public-by-default policy. Callers
+// are responsible for checking active membership first.
+func (s *kbUserGrantService) publicKBRoles(
+	ctx context.Context, tenantID uint64, kbs []*types.KnowledgeBase,
+) (map[string]types.KBUserRole, error) {
+	result := make(map[string]types.KBUserRole)
+	if !s.publicByDefault || len(kbs) == 0 {
+		return result, nil
+	}
+	ids := make([]string, 0, len(kbs))
+	for _, kb := range kbs {
+		if kb != nil && kb.TenantID == tenantID && kb.ID != "" {
+			ids = append(ids, kb.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return result, nil
+	}
+	counts, err := s.grantRepo.CountByKnowledgeBaseIDs(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range ids {
+		if counts[id] == 0 {
+			result[id] = types.KBUserRoleViewer
+		}
+	}
+	return result, nil
 }
 
 func kbUserGrantPrivileged(ctx context.Context) bool {
@@ -304,6 +339,15 @@ func (s *kbUserGrantService) CheckPermission(
 	if kb.CreatorID != "" && kb.CreatorID == userID {
 		return types.KBUserRoleOwner, true, nil
 	}
+	if s.publicByDefault {
+		roles, err := s.publicKBRoles(ctx, tenantID, []*types.KnowledgeBase{kb})
+		if err != nil {
+			return "", false, err
+		}
+		if role, ok := roles[kbID]; ok {
+			return role, true, nil
+		}
+	}
 	return "", false, nil
 }
 
@@ -341,6 +385,18 @@ func (s *kbUserGrantService) PermissionsByKnowledgeBaseIDs(
 			result[kb.ID] = types.KBUserRoleOwner
 		}
 	}
+	if s.publicByDefault {
+		public, err := s.publicKBRoles(ctx, tenantID, kbs)
+		if err != nil {
+			logger.Warnf(ctx, "failed to resolve public KBs for user grants: %v", err)
+			return result, nil
+		}
+		for id, role := range public {
+			if _, ok := result[id]; !ok {
+				result[id] = role
+			}
+		}
+	}
 	return result, nil
 }
 
@@ -357,6 +413,45 @@ func (s *kbUserGrantService) VisibleKnowledgeBaseIDs(
 	}
 	for _, grant := range grants {
 		result[grant.KnowledgeBaseID] = grant.Role
+	}
+	if s.publicByDefault {
+		kbs, err := s.kbRepo.ListKnowledgeBasesByTenantID(ctx, tenantID)
+		if err != nil {
+			return nil, err
+		}
+		public, err := s.publicKBRoles(ctx, tenantID, kbs)
+		if err != nil {
+			return nil, err
+		}
+		for id, role := range public {
+			if _, ok := result[id]; !ok {
+				result[id] = role
+			}
+		}
+	}
+	return result, nil
+}
+
+// PublicKnowledgeBaseIDs reports which of the supplied KBs are publicly
+// readable under the current policy. It returns no IDs in strict mode.
+func (s *kbUserGrantService) PublicKnowledgeBaseIDs(
+	ctx context.Context, userID string, tenantID uint64, kbIDs []string,
+) (map[string]bool, error) {
+	result := make(map[string]bool)
+	if !s.publicByDefault || userID == "" || tenantID == 0 || len(kbIDs) == 0 ||
+		!s.activeMember(ctx, userID, tenantID) {
+		return result, nil
+	}
+	kbs, err := s.kbRepo.GetKnowledgeBaseByIDs(ctx, kbIDs)
+	if err != nil {
+		return nil, err
+	}
+	roles, err := s.publicKBRoles(ctx, tenantID, kbs)
+	if err != nil {
+		return nil, err
+	}
+	for id := range roles {
+		result[id] = true
 	}
 	return result, nil
 }

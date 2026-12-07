@@ -496,6 +496,8 @@ export default {
         hintTitle: 'About member grants',
         tip1: 'Granted users will see this knowledge base directly in their list.',
         tip2: 'Owners have the same management rights as the creator; editors can modify content; viewers can only search and chat.',
+        policyStrictTip: 'Current policy: users without a grant cannot see this knowledge base.',
+        policyPublicTip: 'Current policy: everyone can view it read-only while no grants exist; adding any grant limits access to the creator and granted users.',
         sharedTo: 'Granted users',
         searchPlaceholder: 'Search members',
         addShare: 'Grant access',
@@ -1062,7 +1064,7 @@ export default {
     sections: {
       pinned: 'Закреплённые',
       mine: 'Созданные мной',
-      tenantOthers: 'Рабочая область · Другие участники',
+      tenantOthers: 'Общее пространство · Другие участники',
       tenantReadonly: 'Рабочая область · Только просмотр',
       sharedByMe: 'Расшарено мной',
       sharedEditable: 'Доступно мне · Можно редактировать',

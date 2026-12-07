@@ -17,6 +17,7 @@ import (
 type stubListKBGrantService struct {
 	interfaces.KBUserGrantService
 	visible map[string]types.KBUserRole
+	public  map[string]bool
 	counts  map[string]int64
 }
 
@@ -24,6 +25,12 @@ func (s *stubListKBGrantService) PermissionsByKnowledgeBaseIDs(
 	context.Context, string, uint64, []string,
 ) (map[string]types.KBUserRole, error) {
 	return s.visible, nil
+}
+
+func (s *stubListKBGrantService) PublicKnowledgeBaseIDs(
+	context.Context, string, uint64, []string,
+) (map[string]bool, error) {
+	return s.public, nil
 }
 
 func (s *stubListKBGrantService) CountByKnowledgeBaseIDs(
@@ -105,6 +112,32 @@ func TestListKBFiltersByUserGrants(t *testing.T) {
 	}
 	if count, _ := rows["mine"]["share_count"].(float64); count != 1 {
 		t.Errorf("expected share_count 1 on mine, got %v", rows["mine"]["share_count"])
+	}
+}
+
+// Under the public policy, grant-less KBs stay in the workspace lists as
+// read-only "public" rows instead of explicit shares.
+func TestListKBPublicPolicyShowsGrantlessKB(t *testing.T) {
+	grants := &stubListKBGrantService{
+		visible: map[string]types.KBUserRole{
+			"hidden":  types.KBUserRoleViewer,
+			"granted": types.KBUserRoleEditor,
+		},
+		public: map[string]bool{"hidden": true},
+		counts: map[string]int64{"mine": 1},
+	}
+	rows := listKBGrantRows(t, listKBGrantRouter(t, types.Caller{
+		TenantID: 7, UserID: "me", Role: types.TenantRoleContributor,
+	}, grants))
+
+	if len(rows) != 3 {
+		t.Fatalf("expected mine + granted + public, got %v", rows)
+	}
+	if rows["hidden"]["visibility"] != "public" || rows["hidden"]["my_permission"] != string(types.KBUserRoleViewer) {
+		t.Errorf("public KB projection wrong: %v", rows["hidden"])
+	}
+	if rows["granted"]["visibility"] != "shared" || rows["granted"]["my_permission"] != string(types.KBUserRoleEditor) {
+		t.Errorf("explicit grant projection wrong: %v", rows["granted"])
 	}
 }
 

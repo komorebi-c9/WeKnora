@@ -671,6 +671,7 @@ func (h *KnowledgeBaseHandler) ListKnowledgeBases(c *gin.Context) {
 		privileged = true
 	}
 	permissions := make(map[string]types.KBUserRole)
+	publicIDs := make(map[string]bool)
 	if !privileged && h.kbUserGrantService != nil && caller.UserID != "" && callerTenantID != 0 {
 		kbIDs := make([]string, 0, len(kbs))
 		for _, kb := range kbs {
@@ -680,6 +681,11 @@ func (h *KnowledgeBaseHandler) ListKnowledgeBases(c *gin.Context) {
 		if err != nil {
 			logger.Warnf(ctx, "Failed to resolve user KB grants: %v", err)
 			permissions = make(map[string]types.KBUserRole)
+		}
+		publicIDs, err = h.kbUserGrantService.PublicKnowledgeBaseIDs(ctx, caller.UserID, callerTenantID, kbIDs)
+		if err != nil {
+			logger.Warnf(ctx, "Failed to resolve public KBs: %v", err)
+			publicIDs = make(map[string]bool)
 		}
 		visible := make([]*types.KnowledgeBase, 0, len(kbs))
 		for _, kb := range kbs {
@@ -697,8 +703,13 @@ func (h *KnowledgeBaseHandler) ListKnowledgeBases(c *gin.Context) {
 			continue
 		}
 		if role, ok := permissions[kb.ID]; ok {
-			kb.MyPermission = string(role)
-			kb.Visibility = "shared"
+			if publicIDs[kb.ID] {
+				kb.MyPermission = string(types.KBUserRoleViewer)
+				kb.Visibility = "public"
+			} else {
+				kb.MyPermission = string(role)
+				kb.Visibility = "shared"
+			}
 			continue
 		}
 		if privileged {

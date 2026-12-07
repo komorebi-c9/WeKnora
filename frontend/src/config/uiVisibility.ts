@@ -200,6 +200,14 @@ export const HIDDEN_BATCH_ASSISTANT_ACTION = true
 export const HIDDEN_KB_STORAGE_MANAGE_INSTANCES = true
 
 /**
+ * 知识库「向量存储」分区（../views/knowledge/settings/KBVectorStoreSettings.vue）
+ * 里的「前往向量存储设置」跳转链接。
+ * true 即只隐藏该链接，向量存储菜单与配置内容照常显示；改回 false 即恢复。
+ * 纯展示开关，全局向量存储设置页与接口不受影响。
+ */
+export const HIDDEN_KB_VECTOR_STORE_GO_SETTINGS = true
+
+/**
  * 系统设置 → 用户列表标题区的「创建用户」按钮
  * （../views/system/UserManagement.vue）。
  * true 即不渲染按钮与弹窗，改回 false 即恢复；纯展示开关，创建用户接口不受影响。
@@ -245,7 +253,7 @@ export const HIDDEN_SYSTEM_PRIORITY_HINT = true
  * 纯展示开关，路由与后端权限不受影响。
  *
  * 侧栏内的空间切换器（TenantSelector）与会话历史列表随侧栏一并消失；
- * 「全部设置」入口已迁移到知识库列表页右上角。
+ * 「全部设置」入口已迁移到知识库列表页搜索框后。
  */
 export const HIDDEN_SIDEBAR_PANEL = true
 
@@ -279,8 +287,8 @@ export const HIDDEN_RESOURCE_SCOPE_MINE = true
 /**
  * 知识库列表页（../views/knowledge/KnowledgeBaseList.vue）头部的大标题：
  * 「知识库」文字 + 其前面的知识库图标（ResourceIcon type="knowledge"）。
- * true 即不渲染这一行，只保留下面的副标题
- * 「管理和组织您的知识库，支持文档型和问答型知识库」；改回 false 即恢复。
+ * true 即整个头部行不渲染，避免留下空占位；改回 false 即恢复。
+ * 副标题已按交付要求删除，排序 / 新建知识库 / 全部设置已移到搜索框后。
  * 纯展示开关。
  *
  * 只影响列表页顶部这一处；空状态里同款图标的图标按钮不受影响。
