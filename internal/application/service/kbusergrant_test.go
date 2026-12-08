@@ -263,3 +263,23 @@ func TestKBGrantPolicyPublicRestrictsAfterFirstGrant(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, publicIDs["kb"])
 }
+
+func TestKBGrantPolicyPublicCreatorCanGrantSelfOwner(t *testing.T) {
+	f := newKBGrantFixture(t, publicGrantConfig())
+	f.seed(t, "owner")
+	f.addMember(t, "other")
+
+	grant, err := f.svc.Grant(grantContext(), "kb", "owner", types.KBUserRoleOwner, "owner", 7)
+	require.NoError(t, err)
+	require.Equal(t, "owner", grant.UserID)
+	require.Equal(t, types.KBUserRoleOwner, grant.Role)
+
+	role, ok, err := f.svc.CheckPermission(grantContext(), "kb", "owner", 7)
+	require.NoError(t, err)
+	require.True(t, ok)
+	require.Equal(t, types.KBUserRoleOwner, role)
+
+	_, ok, err = f.svc.CheckPermission(grantMemberContext("other"), "kb", "other", 7)
+	require.NoError(t, err)
+	require.False(t, ok, "a self-owner grant makes the KB private to its creator")
+}

@@ -187,12 +187,11 @@ const grants = ref<KBUserGrant[]>([])
 const members = ref<TenantMember[]>([])
 const kbGrantPolicy = ref<'strict' | 'public'>('public')
 
+// Under the public policy an explicit grant is what narrows visibility, so the
+// current user stays selectable: granting self as owner makes the KB private.
 const availableMembers = computed(() => {
   const granted = new Set(grants.value.map(item => item.user_id))
-  const currentUser = authStore.user?.id
-  return members.value.filter(member =>
-    member.status === 'active' && member.user_id !== currentUser && !granted.has(member.user_id)
-  )
+  return members.value.filter(member => member.status === 'active' && !granted.has(member.user_id))
 })
 
 const filteredGrants = computed(() => {

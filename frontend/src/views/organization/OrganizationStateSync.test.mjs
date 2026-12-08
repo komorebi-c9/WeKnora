@@ -54,6 +54,16 @@ test('KB share editor uses user grants and agent share editor uses store actions
   assert.match(agentShareSource, /orgStore\.unshareAgent\(/)
 })
 
+test('KB share member picker keeps the current user selectable', () => {
+  const picker = kbShareSource.match(
+    /const availableMembers = computed\(\(\) => \{[\s\S]*?\n\}\)/
+  )?.[0]
+
+  assert.ok(picker, 'expected the availableMembers computed')
+  assert.doesNotMatch(picker, /currentUser|member\.user_id !==/)
+  assert.match(picker, /!granted\.has\(member\.user_id\)/)
+})
+
 test('store invalidates all affected organization caches after sharing', () => {
   assert.match(
     storeSource,

@@ -1318,7 +1318,7 @@ export default {
         tip1: 'Granted users will see this knowledge base directly in their list.',
         tip2: 'Owners have the same management rights as the creator; editors can modify content; viewers can only search and chat.',
         policyStrictTip: 'Current policy: users without a grant cannot see this knowledge base.',
-        policyPublicTip: 'Current policy: everyone can view it read-only while no grants exist; adding any grant limits access to the creator and granted users.',
+        policyPublicTip: 'Current policy: everyone can view it read-only while no grants exist; adding any grant limits access to the creator and granted users. To keep it visible only to yourself, grant yourself the Owner role.',
         sharedTo: 'Granted users',
         searchPlaceholder: 'Search members',
         addShare: 'Grant access',
