@@ -67,8 +67,13 @@ func listGrantKBs() []*types.KnowledgeBase {
 
 func listKBGrantRows(t *testing.T, r *gin.Engine) map[string]map[string]interface{} {
 	t.Helper()
+	return listKBGrantRowsAt(t, r, "/knowledge-bases")
+}
+
+func listKBGrantRowsAt(t *testing.T, r *gin.Engine, target string) map[string]map[string]interface{} {
+	t.Helper()
 	w := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/knowledge-bases", nil)
+	req := httptest.NewRequest(http.MethodGet, target, nil)
 	r.ServeHTTP(w, req)
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d body=%s", w.Code, w.Body.String())
@@ -153,5 +158,39 @@ func TestListKBAdminSeesEveryKB(t *testing.T) {
 	}
 	if rows["hidden"]["visibility"] != "admin" || rows["hidden"]["my_permission"] != string(types.KBUserRoleOwner) {
 		t.Errorf("admin projection wrong: %v", rows["hidden"])
+	}
+}
+
+// The permission filter keeps only KBs the caller can write to. Viewer-only
+// rows stay in the default/all list but drop out under permission=editor.
+func TestListKBPermissionEditorFiltersWritableOnly(t *testing.T) {
+	grants := &stubListKBGrantService{
+		visible: map[string]types.KBUserRole{
+			"granted": types.KBUserRoleEditor,
+			"hidden":  types.KBUserRoleViewer,
+		},
+		public: map[string]bool{"hidden": true},
+	}
+	r := listKBGrantRouter(t, types.Caller{
+		TenantID: 7, UserID: "me", Role: types.TenantRoleContributor,
+	}, grants)
+
+	for _, target := range []string{"/knowledge-bases", "/knowledge-bases?permission=all", "/knowledge-bases?permission=bogus"} {
+		rows := listKBGrantRowsAt(t, r, target)
+		if len(rows) != 3 {
+			t.Errorf("%s: expected all 3 visible KBs, got %v", target, rows)
+		}
+	}
+
+	rows := listKBGrantRowsAt(t, r, "/knowledge-bases?permission=editor")
+	if len(rows) != 2 {
+		t.Fatalf("editor filter should keep mine + granted, got %v", rows)
+	}
+	if _, ok := rows["hidden"]; ok {
+		t.Errorf("viewer-only KB must be filtered out: %v", rows)
+	}
+	if rows["mine"]["my_permission"] != string(types.KBUserRoleOwner) ||
+		rows["granted"]["my_permission"] != string(types.KBUserRoleEditor) {
+		t.Errorf("editor filter projection wrong: %v", rows)
 	}
 }

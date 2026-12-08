@@ -37,6 +37,7 @@ export type ItemPhase =
   | 'uploading'
   | 'saving'
   | 'parsing'
+  | 'unparsed'
   | 'ready'
   | 'failed'
   | 'duplicate'
@@ -58,6 +59,9 @@ export function itemPhase(item: UploadItem): ItemPhase {
       return 'cancelled'
   }
   switch (item.parseStatus) {
+    // Uploaded with auto_parse=false: no ingestion task is queued.
+    case 'unparsed':
+      return 'unparsed'
     // finalizing means the document is already searchable; summary / question /
     // graph enrichment keeps running in the background.
     case 'finalizing':
@@ -87,6 +91,7 @@ export interface UploadSummary {
   /** Includes `saving`. */
   uploading: number
   parsing: number
+  unparsed: number
   ready: number
   failed: number
   duplicate: number
@@ -118,6 +123,7 @@ export function summarizeItems(items: readonly UploadItem[]): UploadSummary {
     waiting: 0,
     uploading: 0,
     parsing: 0,
+    unparsed: 0,
     ready: 0,
     failed: 0,
     duplicate: 0,
@@ -173,7 +179,7 @@ export function summarizeItems(items: readonly UploadItem[]): UploadSummary {
   const denominator = summary.total - summary.cancelled
   if (denominator > 0) {
     summary.bar = {
-      ready: summary.ready / denominator,
+      ready: (summary.ready + summary.unparsed) / denominator,
       active: (summary.parsing + inFlightUnits) / denominator,
       failed: summary.failed / denominator,
       duplicate: summary.duplicate / denominator,

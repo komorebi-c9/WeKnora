@@ -611,8 +611,9 @@ func (h *KnowledgeBaseHandler) GetKnowledgeBase(c *gin.Context) {
 // @Tags         知识库
 // @Accept       json
 // @Produce      json
-// @Param        agent_id  query     string  false  "共享智能体 ID（传入时返回该智能体可用的知识库）"
-// @Param        creator   query     string  false  "按创建者过滤，仅 mine 与 others 生效"  Enums(mine, others)
+// @Param        agent_id   query     string  false  "共享智能体 ID（传入时返回该智能体可用的知识库）"
+// @Param        creator    query     string  false  "按创建者过滤，仅 mine 与 others 生效"  Enums(mine, others)
+// @Param        permission query     string  false  "按权限过滤，editor 只返回可上传文档的知识库；默认 all"  Enums(all, editor)
 // @Success      200       {object}  handler.DataResponse{data=[]handler.KnowledgeBaseView}  "知识库列表"
 // @Failure      400       {object}  errors.AppError                                         "请求参数错误"
 // @Failure      500       {object}  errors.AppError                                         "服务器错误"
@@ -645,6 +646,7 @@ func (h *KnowledgeBaseHandler) ListKnowledgeBases(c *gin.Context) {
 		}
 		kbs = filterKnowledgeBasesForSharedAgent(kbs, agent)
 		kbs = filterKnowledgeBasesForAPIKeyScope(ctx, kbs)
+		kbs = filterKnowledgeBasesByPermission(c, kbs)
 
 		c.JSON(http.StatusOK, gin.H{
 			"success": true,
@@ -744,6 +746,7 @@ func (h *KnowledgeBaseHandler) ListKnowledgeBases(c *gin.Context) {
 		kbs = filtered
 	}
 	kbs = filterKnowledgeBasesForAPIKeyScope(ctx, kbs)
+	kbs = filterKnowledgeBasesByPermission(c, kbs)
 
 	// ShareCount in the main list now counts intra-tenant user grants.
 	if len(kbs) > 0 && h.kbUserGrantService != nil {
@@ -786,6 +789,32 @@ func filterKnowledgeBasesForAPIKeyScope(ctx context.Context, kbs []*types.Knowle
 		}
 	}
 	return filtered
+}
+
+// filterKnowledgeBasesByPermission applies the optional list permission
+// filter. "editor" keeps only knowledge bases whose effective permission
+// allows document ingestion (owner/admin/editor); every other value,
+// including the default "all", leaves the list unchanged.
+func filterKnowledgeBasesByPermission(c *gin.Context, kbs []*types.KnowledgeBase) []*types.KnowledgeBase {
+	if strings.ToLower(strings.TrimSpace(c.Query("permission"))) != "editor" {
+		return kbs
+	}
+	filtered := make([]*types.KnowledgeBase, 0, len(kbs))
+	for _, kb := range kbs {
+		if kb != nil && knowledgeBasePermissionCanUpload(kb.MyPermission) {
+			filtered = append(filtered, kb)
+		}
+	}
+	return filtered
+}
+
+func knowledgeBasePermissionCanUpload(permission string) bool {
+	switch strings.ToLower(strings.TrimSpace(permission)) {
+	case string(types.KBUserRoleOwner), string(types.KBUserRoleEditor), "admin":
+		return true
+	default:
+		return false
+	}
 }
 
 // enrichKBCreatorNames 把 KB 列表里的 CreatorID 批量解析成展示名（username

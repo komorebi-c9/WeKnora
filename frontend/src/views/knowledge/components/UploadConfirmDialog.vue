@@ -70,11 +70,11 @@
                     {{ t('uploadConfirm.manualCharCount', { count: manualCharCount }) }}
                   </p>
                 </div>
-                <div v-else-if="mode === 'reparse' && reparsePreview" class="manual-source-panel">
+                <div v-else-if="isExistingDocParseMode && reparsePreview" class="manual-source-panel">
                   <p class="manual-source-title" :title="reparsePreview.fileName">
-                    {{ reparsePreview.fileName || t('uploadConfirm.reparseSource') }}
+                    {{ reparsePreview.fileName || t(mode === 'create' ? 'uploadConfirm.createSource' : 'uploadConfirm.reparseSource') }}
                   </p>
-                  <p class="manual-source-meta">{{ t('uploadConfirm.reparseHint') }}</p>
+                  <p class="manual-source-meta">{{ t(mode === 'create' ? 'uploadConfirm.createHint' : 'uploadConfirm.reparseHint') }}</p>
                 </div>
                 <ul v-else-if="mode === 'file' && batchItemCount > 0" class="files-list">
                   <li v-for="(url, index) in localUrls" :key="`url-${url}-${index}`" class="file-item">
@@ -944,15 +944,18 @@ function inferMediaExtsFromMarkdown(content: string): string[] {
 
 const manualCharCount = computed(() => props.manualPreview?.content?.length ?? 0)
 const batchItemCount = computed(() => localFiles.value.length + localUrls.value.length)
+const isExistingDocParseMode = computed(() => props.mode === 'reparse' || props.mode === 'create')
 
 const dialogTitle = computed(() => {
   if (props.mode === 'manual') return t('uploadConfirm.titleManual')
+  if (props.mode === 'create') return t('uploadConfirm.titleCreate')
   if (props.mode === 'reparse') return t('uploadConfirm.titleReparse')
   return t('uploadConfirm.title')
 })
 
 const confirmButtonText = computed(() => {
   if (props.mode === 'manual') return t('uploadConfirm.confirmManual')
+  if (props.mode === 'create') return t('uploadConfirm.confirmCreate')
   if (props.mode === 'reparse') return t('uploadConfirm.confirmReparse')
   return t('uploadConfirm.confirm')
 })
@@ -964,7 +967,7 @@ const batchFileExts = computed(() => {
       set.add(ext)
     }
   }
-  if (props.mode === 'reparse') {
+  if (isExistingDocParseMode.value) {
     const ext = (props.reparsePreview?.fileType || '').toLowerCase()
     if (ext) set.add(ext)
   }
@@ -1089,7 +1092,7 @@ const navItems = computed(() => {
     })
   }
 
-  if (props.mode !== 'reparse') {
+  if (!isExistingDocParseMode.value) {
     push('tags', 'tag', t('uploadConfirm.tabTags'))
   }
   push('parser', 'file-search', t('settings.parserEngine'))
@@ -1216,7 +1219,7 @@ const canConfirm = computed(() => {
 })
 
 function getDefaultSection(): ConfigSectionKey {
-  if (props.mode === 'reparse') return 'parser'
+  if (isExistingDocParseMode.value) return 'parser'
   if (issueSectionKeys.value.has('multimodal')) return 'multimodal'
   if (issueSectionKeys.value.has('asr')) return 'asr'
   return 'tags'
@@ -1501,7 +1504,7 @@ async function loadTags() {
   const kbId = props.kbInfo?.id
   availableTags.value = []
   tagsLoadFailed.value = false
-  if (!kbId || props.mode === 'reparse') return
+  if (!kbId || isExistingDocParseMode.value) return
 
   tagsLoading.value = true
   try {
@@ -1524,12 +1527,12 @@ watch(
     if (!visible) return
     localFiles.value = props.mode === 'file' ? [...(props.files || [])] : []
     localUrls.value = props.mode === 'file' ? [...(props.urls || [])] : []
-    selectedTagIds.value = props.mode === 'reparse' ? [] : [...(props.tagIds || [])]
+    selectedTagIds.value = isExistingDocParseMode.value ? [] : [...(props.tagIds || [])]
     localTargetFolder.value = props.mode === 'file' ? (props.targetFolder || '') : ''
     pendingFolderPaths.value = []
     destinationPickerVisible.value = false
     initFromKbInfo(props.kbInfo)
-    if (props.mode === 'reparse') {
+    if (isExistingDocParseMode.value) {
       applyOverridesToState(props.reparsePreview?.processOverrides)
     }
     activeSection.value = getDefaultSection()
@@ -1667,8 +1670,8 @@ const handleConfirm = () => {
       tagIds: [...selectedTagIds.value],
       manual: { ...props.manualPreview, tagIds: [...selectedTagIds.value] },
     })
-  } else if (props.mode === 'reparse' && props.reparsePreview) {
-    emit('confirm', { processConfig, mode: 'reparse', reparse: { ...props.reparsePreview } })
+  } else if (isExistingDocParseMode.value && props.reparsePreview) {
+    emit('confirm', { processConfig, mode: props.mode, reparse: { ...props.reparsePreview } })
   } else {
     emit('confirm', {
       processConfig,

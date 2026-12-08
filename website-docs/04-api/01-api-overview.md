@@ -1,6 +1,6 @@
 # API 总览
 
-WeKnora HTTP API 使用 `/api/v1` 前缀，支持 JWT、API Key 和 Embed token 认证；内置 MCP Server 端点另用端点令牌认证。调用各资源接口前，需按客户端类型选择凭证，并遵循统一的响应、错误处理、分页和流式事件约定。
+WeKnora HTTP API 使用 `/api/v1` 前缀，支持 JWT、API Key、Orion NS-SK 和 Embed token 认证；内置 MCP Server 端点另用端点令牌认证。调用各资源接口前，需按客户端类型选择凭证，并遵循统一的响应、错误处理、分页和流式事件约定。
 
 
 自动化计划、执行记录与站内通知见[自动化 API](02-api-automations.md)；这些接口只供已登录用户管理本人的任务，不接受 API Key。
@@ -44,6 +44,20 @@ X-API-Key: <api_key>
 - 外部用户主体（可选，按空间 `api-principal-config` 配置）：
   - `direct` 模式：`X-External-User-ID: <外部用户ID>`（≤128 字符）。
   - `signed_token` 模式：`X-External-User-Token: <HS256 JWT>`，要求 `aud=weknora`、`exp`（生存期 ≤24h）、`tenant_id` claim 与目标空间一致、`sub` 为外部用户 ID。
+
+### NS-SK（Orion 用户） {#_2-1-ns-sk-orion-用户}
+
+```
+NS-SK: <Orion License SK>
+```
+
+也接受 `NS-APIKEY` / `X-Orion-Api-Key` 旧头名，以及 `Authorization: Bearer <NS-SK>`（仅当 Bearer 值符合 `sk-...` 形状时）。
+
+- **凭据优先级**：显式携带上述 Orion 头时，NS-SK 身份优先于 WeKnora JWT；无显式头时 JWT 优先，JWT 校验失败且 Bearer 值为 `sk-...` 时按 NS-SK 处理。
+- **身份同步**：服务端用该 SK 调用 Orion `/orion/v1/iam/me`；本地用户、空间和成员关系不存在时自动同步创建。共享缓存只保存 SK 的 SHA-256 摘要，TTL 30 分钟、容量上限 2048。
+- **租户来源**：工作空间取自 Orion 组织 ID，请求中的 `X-Tenant-ID` 对 NS-SK 无效。
+- **权限等价**：等价于空间级 full-access API Key——所有声明了 API Key 路由策略的 `/api/v1` 接口均可访问，RBAC 角色守卫与 KB 白名单按 full-access 机器主体短路。平台级 `/system/admin/*` 和显式拒绝 API Key 的路由仍拒绝；Orion 组织管理员被映射为 `IsSystemAdmin` 后可通过系统管理守卫。
+- **失败处理**：SK 校验失败直接返回 401，不会回落到 `X-API-Key`。审计主体为真实的 Orion 用户。
 
 ### Embed publish token（匿名嵌入端） {#_3-embed-publish-token-匿名嵌入端}
 
@@ -96,6 +110,8 @@ flowchart TD
     Q --> H
     S --> H
 ```
+
+NS-SK 通道在上图中位于 JWT 之前（显式 Orion 头）或 JWT 失败之后（`Bearer sk-...`）；解析成功后注入与空间 full-access API Key 等价的会话，因此跳过 RBAC 角色守卫但仍受 API Key 路由策略与平台级守卫约束。
 
 ## 角色与权限模型（RBAC）
 

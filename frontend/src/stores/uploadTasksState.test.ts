@@ -30,6 +30,8 @@ test('itemPhase folds transfer and parse state into one row status', () => {
   assert.equal(itemPhase(item({ transfer: 'uploading', loaded: 100 })), 'saving')
   assert.equal(itemPhase(item({ transfer: 'uploaded', parseStatus: 'pending' })), 'parsing')
   assert.equal(itemPhase(item({ transfer: 'uploaded', parseStatus: 'processing' })), 'parsing')
+  // auto_parse=false leaves a terminal "not parsed" row.
+  assert.equal(itemPhase(item({ transfer: 'uploaded', parseStatus: 'unparsed' })), 'unparsed')
   // finalizing is already searchable, so it counts as ready.
   assert.equal(itemPhase(item({ transfer: 'uploaded', parseStatus: 'finalizing' })), 'ready')
   assert.equal(itemPhase(item({ transfer: 'uploaded', parseStatus: 'completed' })), 'ready')
@@ -43,6 +45,7 @@ test('itemPhase folds transfer and parse state into one row status', () => {
 test('needsParsePolling keeps watching until the row leaves finalizing', () => {
   assert.equal(needsParsePolling(item({ transfer: 'uploaded', knowledgeId: 'k', parseStatus: 'pending' })), true)
   assert.equal(needsParsePolling(item({ transfer: 'uploaded', knowledgeId: 'k', parseStatus: 'finalizing' })), true)
+  assert.equal(needsParsePolling(item({ transfer: 'uploaded', knowledgeId: 'k', parseStatus: 'unparsed' })), false)
   assert.equal(needsParsePolling(item({ transfer: 'uploaded', knowledgeId: 'k', parseStatus: 'completed' })), false)
   assert.equal(needsParsePolling(item({ transfer: 'uploaded', parseStatus: 'pending' })), false)
   assert.equal(needsParsePolling(item({ transfer: 'duplicate', knowledgeId: 'k' })), false)

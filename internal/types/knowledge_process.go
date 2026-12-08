@@ -2,6 +2,9 @@ package types
 
 // KnowledgeProcessOverrides stores per-upload parse config overrides in knowledge metadata.
 type KnowledgeProcessOverrides struct {
+	// AutoParse controls the automatic parse task after upload. It defaults
+	// to true when omitted; only an explicit false skips parsing.
+	AutoParse *bool `json:"auto_parse,omitempty"`
 	// SummaryEnabled defaults to true when omitted for backward compatibility.
 	SummaryEnabled           *bool                     `json:"summary_enabled,omitempty"`
 	ParserEngineRules        []ParserEngineRule        `json:"parser_engine_rules,omitempty"`
@@ -39,6 +42,7 @@ type KnowledgeProcessOverrides struct {
 
 // EffectiveProcessConfig is the merged view used by the parse pipeline.
 type EffectiveProcessConfig struct {
+	AutoParse                bool
 	SummaryEnabled           bool
 	ChunkingConfig           ChunkingConfig
 	EnableMultimodel         bool

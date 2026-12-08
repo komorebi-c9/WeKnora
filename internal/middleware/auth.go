@@ -11,7 +11,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Tencent/WeKnora/internal/application/service"
 	"github.com/Tencent/WeKnora/internal/config"
+	"github.com/Tencent/WeKnora/internal/infrastructure/orion"
 	"github.com/Tencent/WeKnora/internal/logger"
 	"github.com/Tencent/WeKnora/internal/types"
 	"github.com/Tencent/WeKnora/internal/types/interfaces"
@@ -55,10 +57,10 @@ var noAuthAPI = map[string][]string{
 	// handler validates the assertion against Orion and is rate-limited by IP.
 	"/api/v1/auth/orion/exchange": {"POST"},
 	"/api/v1/auth/config":         {"GET"},
-	"/api/v1/auth/oidc/config":        {"GET"},
-	"/api/v1/auth/oidc/url":           {"GET"},
-	"/api/v1/auth/oidc/start":         {"GET"},
-	"/api/v1/auth/oidc/callback":      {"GET"},
+	"/api/v1/auth/oidc/config":    {"GET"},
+	"/api/v1/auth/oidc/url":       {"GET"},
+	"/api/v1/auth/oidc/start":     {"GET"},
+	"/api/v1/auth/oidc/callback":  {"GET"},
 	// MCP OAuth provider redirect: the third-party authorization server
 	// redirects the browser here without a WeKnora bearer token. The request
 	// is authenticated by the opaque, single-use `state` parameter instead.
@@ -121,15 +123,15 @@ func attachTenantlessUserContext(c *gin.Context, user *types.User) {
 	})
 }
 
-// Auth 认证中间件。按顺序尝试三条通道：
+// Auth 认证中间件。按顺序尝试四条通道：
 //
 //  1. 白名单（isNoAuthAPI）/ OPTIONS 预检 —— 直接放行；
-//  2. Bearer JWT —— 成功则走 authenticateJWTUser 完成空间/角色解析；
-//     校验失败不立即拒绝，继续尝试 X-API-Key（保持既有兼容行为：
-//     携带过期 JWT 但同时带有效 API key 的客户端仍可通过）；
-//  3. X-API-Key —— authenticateAPIKeyRequest。
+//  2. 显式 Orion SK 头（NS-SK / NS-APIKEY / X-Orion-Api-Key）—— NS-SK 身份优先；
+//  3. Bearer JWT —— 成功则走 authenticateJWTUser 完成空间/角色解析；
+//     校验失败且 Bearer 值符合 SK 形状时继续尝试 NS-SK；
+//  4. X-API-Key —— authenticateAPIKeyRequest（兼容模式）。
 //
-// 三条通道都未命中时返回 401；若调用方提交过 Bearer token，错误消息
+// 四条通道都未命中时返回 401；若调用方提交过 Bearer token，错误消息
 // 明确指出 token 无效而不是笼统的 "missing authentication"，方便客户端
 // 区分「没登录」和「登录态过期」。
 func Auth(
@@ -137,6 +139,20 @@ func Auth(
 	userService interfaces.UserService,
 	memberService interfaces.TenantMemberService,
 	apiKeyService interfaces.TenantAPIKeyService,
+	cfg *config.Config,
+) gin.HandlerFunc {
+	return AuthWithOrion(tenantService, userService, memberService, apiKeyService, nil, cfg)
+}
+
+// AuthWithOrion is Auth with a shared Orion identity resolver. The resolver is
+// the same one used by /mcp and the dedicated /api/v1/orion/* surfaces, so an
+// NS-SK resolved on one surface is immediately reusable on the others.
+func AuthWithOrion(
+	tenantService interfaces.TenantService,
+	userService interfaces.UserService,
+	memberService interfaces.TenantMemberService,
+	apiKeyService interfaces.TenantAPIKeyService,
+	resolver *OrionIdentityResolver,
 	cfg *config.Config,
 ) gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -162,6 +178,14 @@ func Auth(
 			return
 		}
 
+		// 显式 Orion SK 头优先于 JWT：调用方明确要求以 Orion 身份执行。
+		if hasExplicitOrionHeader(c) {
+			if authenticateOrionSKRequest(c, resolver, memberService, tenantService, cfg) {
+				c.Next()
+			}
+			return
+		}
+
 		// 尝试JWT Token认证
 		bearerPresented := false
 		if token, ok := bearerToken(c); ok {
@@ -174,6 +198,15 @@ func Auth(
 				return
 			}
 			logger.Warnf(c.Request.Context(), "[auth] bearer token rejected: %v", err)
+			// sk-... is an Orion License SK, never a WeKnora JWT. Only fall
+			// back to it after JWT validation failed and no explicit Orion
+			// header was presented.
+			if orion.APIKeyShape(token) {
+				if authenticateOrionSKRequest(c, resolver, memberService, tenantService, cfg) {
+					c.Next()
+				}
+				return
+			}
 		}
 
 		// 尝试X-API-Key认证（兼容模式）
@@ -197,6 +230,66 @@ func Auth(
 		}
 		c.Abort()
 	}
+}
+
+// hasExplicitOrionHeader reports whether the caller explicitly presented an
+// Orion SK header. Query parameters and cookies are deliberately excluded:
+// only the headers named by Orion are treated as an explicit identity switch.
+func hasExplicitOrionHeader(c *gin.Context) bool {
+	for _, header := range []string{"NS-SK", "NS-APIKEY", "X-Orion-Api-Key"} {
+		if strings.TrimSpace(c.GetHeader(header)) != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// authenticateOrionSKRequest resolves the caller's NS-SK through the shared
+// resolver and installs an API-key-equivalent workspace session. The real
+// Orion user stays on the context for attribution; the synthetic full-access
+// scope lets the existing /api/v1 guards grant exactly the routes a workspace
+// full-access API Key can reach.
+func authenticateOrionSKRequest(
+	c *gin.Context,
+	resolver *OrionIdentityResolver,
+	members interfaces.TenantMemberService,
+	tenants interfaces.TenantService,
+	cfg *config.Config,
+) bool {
+	if resolver == nil || members == nil || tenants == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Orion SK authentication unavailable"})
+		c.Abort()
+		return false
+	}
+	sk := orionSKFromRequest(c)
+	if sk == "" {
+		writeOrionAuthError(c, service.ErrOrionCredentialInvalid, "weknora-orion")
+		return false
+	}
+	user, err := resolver.Resolve(c.Request.Context(), sk)
+	if err != nil {
+		writeOrionAuthError(c, err, "weknora-orion")
+		return false
+	}
+	identity, ok := authorizeOrionIdentity(c, "weknora-orion", user, members, tenants, cfg)
+	if !ok {
+		return false
+	}
+	applyAuthSession(c, authSession{
+		User:        identity.User,
+		Principal:   types.Principal{Type: types.PrincipalWebUser, ID: identity.User.ID},
+		TenantID:    identity.TenantID,
+		Tenant:      identity.Tenant,
+		Role:        identity.Role,
+		SystemAdmin: identity.User.IsSystemAdmin,
+		AuthSource:  types.AuthSourceOrionSK,
+		APIKeyScope: &types.TenantAPIKeyScope{
+			ScopeType:  types.APIKeyScopeTenant,
+			FullAccess: true,
+			Name:       "orion-sk",
+		},
+	})
+	return true
 }
 
 // authenticateInternalDispatch authenticates a request the server dispatched

@@ -715,6 +715,7 @@ const selectedParseStatus = ref('');
 const parseStatusOptions = computed(() => [
   { label: t('knowledgeBase.allParseStatuses'), value: '' },
   { label: t('knowledgeBase.parseStatusPending'), value: 'pending' },
+  { label: t('knowledgeBase.parseStatusUnparsed'), value: 'unparsed' },
   { label: t('knowledgeBase.parseStatusProcessing'), value: 'processing' },
   { label: t('knowledgeBase.parseStatusCompleted'), value: 'completed' },
   { label: t('knowledgeBase.parseStatusFailed'), value: 'failed' },
@@ -2042,7 +2043,11 @@ const handleViewTrace = (index: number, item: KnowledgeCard) => {
   });
 };
 
-const confirmRebuildKnowledge = async (index: number, item: KnowledgeCard) => {
+const openDocumentParseSettings = async (
+  index: number,
+  item: KnowledgeCard,
+  mode: 'reparse' | 'create',
+) => {
   if (isFAQ.value) return;
   if (!canEdit.value) return;
   if (!item?.id) {
@@ -2055,14 +2060,14 @@ const confirmRebuildKnowledge = async (index: number, item: KnowledgeCard) => {
   }
   closeCardMoreMenu(index);
 
-  // No KB context to seed the dialog defaults — fall back to a direct reparse
+  // No KB context to seed the dialog defaults — fall back to a direct call
   // that reuses the overrides stored at upload time.
   if (!kbInfo.value) {
-    await submitReparse(item.id);
+    await submitReparse(item.id, undefined, mode);
     return;
   }
 
-  // Prefill the confirm dialog with the overrides this doc was last parsed with.
+  // Prefill the settings dialog with the overrides this doc was uploaded with.
   let processOverrides: KnowledgeProcessOverrides | null = item.metadata?.process_overrides ?? null;
   let fileName = item.file_name || item.title || '';
   let fileType = item.file_type || '';
@@ -2079,29 +2084,39 @@ const confirmRebuildKnowledge = async (index: number, item: KnowledgeCard) => {
 
   try {
     const result = await uploadConfirmStore.open({
-      mode: 'reparse',
+      mode,
       kbInfo: kbInfo.value,
       reparse: { knowledgeId: item.id, fileName, fileType, processOverrides },
     });
-    if (result.mode === 'reparse' && result.reparse) {
-      await submitReparse(result.reparse.knowledgeId, result.processConfig);
+    if ((result.mode === 'reparse' || result.mode === 'create') && result.reparse) {
+      await submitReparse(result.reparse.knowledgeId, result.processConfig, mode);
     }
   } catch {
     // cancelled
   }
 };
 
-const submitReparse = async (id: string, processConfig?: KnowledgeProcessOverrides) => {
+const confirmRebuildKnowledge = (index: number, item: KnowledgeCard) =>
+  openDocumentParseSettings(index, item, 'reparse');
+
+const createKnowledgeFromUnparsed = (index: number, item: KnowledgeCard) =>
+  openDocumentParseSettings(index, item, 'create');
+
+const submitReparse = async (
+  id: string,
+  processConfig?: KnowledgeProcessOverrides,
+  mode: 'reparse' | 'create' = 'reparse',
+) => {
   try {
     await reparseKnowledge(id, processConfig ? { process_config: processConfig } : undefined);
     delete traceAvailableById[id];
     traceAvailableById[id] = true;
-    MessagePlugin.success(t('knowledgeBase.rebuildSubmitted'));
+    MessagePlugin.success(t(mode === 'create' ? 'knowledgeBase.createSubmitted' : 'knowledgeBase.rebuildSubmitted'));
     resetPage();
     loadKnowledgeFiles(kbId.value);
     scheduleWikiStatusProbes();
   } catch (error: any) {
-    MessagePlugin.error(error?.message || t('knowledgeBase.rebuildFailed'));
+    MessagePlugin.error(error?.message || t(mode === 'create' ? 'knowledgeBase.createFailed' : 'knowledgeBase.rebuildFailed'));
   }
 };
 
@@ -2395,12 +2410,13 @@ const downloadKnowledge = async (item: KnowledgeCard) => {
 
 // Bridge card-view actions back to existing per-card handlers.
 const handleCardAction = (
-  action: 'download' | 'edit' | 'reparse' | 'cancel-parse' | 'move' | 'move-folder' | 'delete' | 'view-trace' | 'batch-manage',
+  action: 'download' | 'edit' | 'create' | 'reparse' | 'cancel-parse' | 'move' | 'move-folder' | 'delete' | 'view-trace' | 'batch-manage',
   item: KnowledgeCard,
 ) => {
   const idx = (cardList.value || []).findIndex((i: KnowledgeCard) => i.id === item.id);
   if (action === 'download') return downloadKnowledge(item);
   if (action === 'edit') return handleManualEdit(idx, item);
+  if (action === 'create') return createKnowledgeFromUnparsed(idx, item);
   if (action === 'reparse') {
     if (isParseInFlight(item.parse_status)) return onReparseMenuClick(idx, item);
     return confirmRebuildKnowledge(idx, item);
@@ -2414,12 +2430,13 @@ const handleCardAction = (
 
 // Bridge list-view actions back to existing per-card handlers.
 const handleListAction = (
-  action: 'download' | 'edit' | 'reparse' | 'cancel-parse' | 'move' | 'move-folder' | 'delete' | 'view-trace' | 'batch-manage',
+  action: 'download' | 'edit' | 'create' | 'reparse' | 'cancel-parse' | 'move' | 'move-folder' | 'delete' | 'view-trace' | 'batch-manage',
   item: KnowledgeCard,
 ) => {
   const idx = (cardList.value || []).findIndex((i: KnowledgeCard) => i.id === item.id);
   if (action === 'download') return downloadKnowledge(item);
   if (action === 'edit') return handleManualEdit(idx, item);
+  if (action === 'create') return createKnowledgeFromUnparsed(idx, item);
   if (action === 'reparse') return confirmRebuildKnowledge(idx, item);
   if (action === 'cancel-parse') return confirmCancelParseKnowledge(item);
   if (action === 'move') return handleMoveKnowledge(item);

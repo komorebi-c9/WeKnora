@@ -22,6 +22,7 @@ const emit = defineEmits<{
   (e: 'download'): void;
   (e: 'edit'): void;
   (e: 'view-trace'): void;
+  (e: 'create'): void;
   (e: 'reparse'): void;
   (e: 'cancel-parse'): void;
   (e: 'move'): void;
@@ -32,6 +33,8 @@ const emit = defineEmits<{
 
 
 const CANCELABLE_PARSE_STATUSES = new Set(['pending', 'processing', 'finalizing']);
+
+const isUnparsed = computed(() => String(props.item.parse_status ?? '') === 'unparsed');
 
 const isParseInFlight = computed(() =>
   CANCELABLE_PARSE_STATUSES.has(String(props.item.parse_status ?? ''))
@@ -63,8 +66,14 @@ const fileName = computed(() => props.item.file_name || props.item.title || prop
     <span>{{ $t('knowledgeStages.viewTrace') }}</span>
   </div>
 
+  <!-- 未解析文档：新建知识，直接进入解析引擎设置 -->
+  <div v-if="isUnparsed" class="doc-action-menu-item" @click.stop="emit('create')">
+    <t-icon class="icon" name="add" />
+    <span>{{ $t('knowledgeBase.createKnowledge') }}</span>
+  </div>
+
   <!-- 重建知识 (in-flight: no popconfirm, just emits) -->
-  <div v-if="isParseInFlight" class="doc-action-menu-item" @click.stop="emit('reparse')">
+  <div v-else-if="isParseInFlight" class="doc-action-menu-item" @click.stop="emit('reparse')">
     <t-icon class="icon" name="refresh" />
     <span>{{ $t('knowledgeBase.rebuildDocument') }}</span>
   </div>

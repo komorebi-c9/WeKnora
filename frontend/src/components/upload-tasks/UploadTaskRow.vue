@@ -62,6 +62,8 @@ const meta = computed(() => {
       return t('uploadTasks.phaseSaving')
     case 'parsing':
       return t(item.parseStatus === 'processing' ? 'uploadTasks.phaseParsing' : 'uploadTasks.phasePending')
+    case 'unparsed':
+      return t('uploadTasks.phaseUnparsed')
     case 'ready':
       return t(item.parseStatus === 'finalizing' ? 'uploadTasks.phaseFinalizing' : 'uploadTasks.phaseReady')
     case 'failed': {
@@ -108,6 +110,7 @@ const handleRowClick = () => {
         <ProgressRing v-if="phase === 'uploading'" :value="ratio" :size="20" :stroke="2.5" />
         <t-icon v-else-if="phase === 'waiting'" name="time" />
         <t-icon v-else-if="phase === 'saving' || phase === 'parsing'" name="loading" class="row-spin" />
+        <t-icon v-else-if="phase === 'unparsed'" name="file" />
         <t-icon v-else-if="phase === 'ready'" name="check-circle-filled" />
         <t-icon v-else-if="phase === 'failed'" name="error-circle-filled" />
         <t-icon v-else-if="phase === 'duplicate'" name="info-circle-filled" />
@@ -206,6 +209,7 @@ const handleRowClick = () => {
     color: var(--td-error-color);
   }
 
+  .is-unparsed &,
   .is-duplicate & {
     color: var(--td-warning-color);
   }
@@ -240,6 +244,7 @@ const handleRowClick = () => {
     color: var(--td-error-color);
   }
 
+  .is-unparsed &,
   .is-duplicate & {
     color: var(--td-warning-color);
   }

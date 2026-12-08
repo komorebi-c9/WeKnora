@@ -43,6 +43,10 @@ const (
 
 // Knowledge parse status constants
 const (
+	// ParseStatusUnparsed indicates the file was uploaded without automatic
+	// parsing (process_config.auto_parse=false). It is a terminal display
+	// state: no ingestion task is queued until the user explicitly reparses.
+	ParseStatusUnparsed = "unparsed"
 	// ParseStatusPending indicates the knowledge is waiting to be processed
 	ParseStatusPending = "pending"
 	// ParseStatusProcessing indicates the knowledge is being processed

@@ -249,7 +249,16 @@ func NewRouter(params RouterParams) *gin.Engine {
 	RegisterOrionSKKnowledgeBaseRoutes(r, params, orionResolver, orionUploadGuards)
 
 	// 认证中间件
-	r.Use(middleware.Auth(params.TenantService, params.UserService, params.TenantMemberService, params.TenantAPIKeyService, params.Config))
+	// The shared resolver makes an NS-SK resolved by /mcp or the dedicated
+	// Orion routes immediately reusable by every /api/v1 integration endpoint.
+	r.Use(middleware.AuthWithOrion(
+		params.TenantService,
+		params.UserService,
+		params.TenantMemberService,
+		params.TenantAPIKeyService,
+		orionResolver,
+		params.Config,
+	))
 
 	// 文件服务：统一代理本地/MinIO/COS/TOS存储后端（需要认证）
 	serveFilesWithResources(r, params.FileService, params.StorageBackendResolver, params.ResourceCatalog)

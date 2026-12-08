@@ -141,6 +141,7 @@ curl -X PUT "$BASE/api/v1/knowledge-bases/kb-1" \
 | `agent_id` | string | 否 | 过滤某共享 Agent 可见的 KB |
 | `agent_source_tenant_id` | uint64 | 否 | 同名 Agent 被多个空间共享时，指定来源空间；取值会与共享关系校验，非法值直接 400 |
 | `creator` | string | 否 | `mine` / `others` |
+| `permission` | string | 否 | `all` / `editor`；不传或 `all` 返回全部可见 KB，`editor` 只返回当前用户有文档上传权限的 KB（`my_permission` 为 `owner` / `admin` / `editor`） |
 
 响应：200 `{"success":true,"data":[KnowledgeBase],"total","page","page_size"}`
 
@@ -346,6 +347,7 @@ multipart/form-data 字段：
 
 | 字段 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
+| `auto_parse` | bool | true | 默认 `true`，上传后异步解析；显式传 `false` 时只保存文件和知识条目，返回 `parse_status=unparsed`（未解析），不自动解析、不建索引，之后可调用重解析接口补做 |
 | `summary_enabled` | bool | true | 是否为本次导入的文档生成摘要；关闭后解析、索引及其他处理照常执行 |
 | `parser_engine_rules` | []object | 知识库配置 | 按文件类型指定解析引擎 |
 | `parser_engine_overrides` | map[string]string | 空 | 引擎参数，如 `pdf_force_scanned` |
@@ -359,6 +361,12 @@ multipart/form-data 字段：
 ```bash
 curl -X POST $BASE/api/v1/knowledge-bases/kb-1/knowledge/file \
   -H "X-API-Key: $API_KEY" -F 'file=@./manual.pdf' -F 'enable_multimodel=true'
+
+# 上传但不自动解析
+curl -X POST $BASE/api/v1/knowledge-bases/kb-1/knowledge/file \
+  -H "X-API-Key: $API_KEY" \
+  -F 'file=@./manual.pdf' \
+  -F 'process_config={"auto_parse":false}'
 ```
 
 **上传到指定文件夹：** 在 `fileName` 中传入相对于知识库根目录的路径，使用 `/` 分隔目录，并保留文件名及扩展名。上传接口不单独接收 `folder_path` 字段。
@@ -426,7 +434,7 @@ curl -X POST $BASE/api/v1/knowledge-bases/kb-1/knowledge/manual -H "Authorizatio
 | `tag_ids` | string | 否 | 逗号分隔标签（OR） |
 | `keyword` | string | 否 | 关键字 |
 | `file_type` | string | 否 | 文件类型过滤 |
-| `parse_status` | string | 否 | `pending/processing/completed/failed` |
+| `parse_status` | string | 否 | `unparsed/pending/processing/completed/failed` |
 | `source` | string | 否 | 渠道或 `manual`/`url` |
 | `start_time` / `end_time` | string | 否 | RFC3339，按 `updated_at` 过滤 |
 | `folder_path` | string | 否 | 按文件夹筛选；空字符串表示知识库根目录，不传则不按文件夹过滤 |

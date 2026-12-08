@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import type { KnowledgeProcessOverrides } from '@/types/knowledgeProcess'
 
-export type UploadConfirmMode = 'file' | 'url' | 'manual' | 'reparse'
+export type UploadConfirmMode = 'file' | 'url' | 'manual' | 'reparse' | 'create'
 
 export interface UploadConfirmManualSource {
   kbId: string

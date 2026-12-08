@@ -176,6 +176,10 @@ func (s *knowledgeService) createKnowledgeFromFile(ctx context.Context,
 
 	// Prepare knowledge record
 	logger.Info(ctx, "Preparing knowledge record")
+	parseStatus := types.ParseStatusPending
+	if !eff.AutoParse {
+		parseStatus = types.ParseStatusUnparsed
+	}
 	knowledge := &types.Knowledge{
 		ID:               uuid.New().String(),
 		TenantID:         tenantID,
@@ -188,7 +192,7 @@ func (s *knowledgeService) createKnowledgeFromFile(ctx context.Context,
 		FileType:         getFileType(safeFilename),
 		FileSize:         file.Size,
 		FileHash:         hash,
-		ParseStatus:      "pending",
+		ParseStatus:      parseStatus,
 		EnableStatus:     "disabled",
 		CreatedAt:        time.Now(),
 		UpdatedAt:        time.Now(),
@@ -235,6 +239,16 @@ func (s *knowledgeService) createKnowledgeFromFile(ctx context.Context,
 	// Parsing is asynchronous and does not change the fact that the upload
 	// succeeded.
 	publishOrionKnowledgeAudit(ctx, s.audit, types.AuditActionKnowledgeCreated, knowledge.Title)
+
+	if !eff.AutoParse {
+		logger.Infof(ctx, "Skipping automatic parse for knowledge %s: process_config.auto_parse=false", knowledge.ID)
+		recordKBActivity(ctx, s.audit, knowledge.TenantID, kbID, types.AuditActionKnowledgeCreated,
+			"knowledge", knowledge.ID, types.AuditOutcomeAccepted, map[string]any{
+				"title": knowledge.Title, "source_type": "file", "file_type": knowledge.FileType,
+				"processing_status": types.ParseStatusUnparsed, "auto_parse": false,
+			})
+		return knowledge, nil
+	}
 
 	// Enqueue document processing task to Asynq
 	logger.Info(ctx, "Enqueuing document processing task to Asynq")

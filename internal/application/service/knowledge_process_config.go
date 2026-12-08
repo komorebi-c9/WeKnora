@@ -40,6 +40,7 @@ func normalizeParserFileType(fileType string) string {
 func ResolveProcessConfig(kb *types.KnowledgeBase, overrides *types.KnowledgeProcessOverrides) types.EffectiveProcessConfig {
 	imageCfg := kb.ImageProcessingConfig
 	eff := types.EffectiveProcessConfig{
+		AutoParse:                true,
 		SummaryEnabled:           true,
 		ChunkingConfig:           kb.ChunkingConfig,
 		EnableMultimodel:         kb.IsMultimodalEnabled(),
@@ -56,6 +57,9 @@ func ResolveProcessConfig(kb *types.KnowledgeBase, overrides *types.KnowledgePro
 	}
 	if overrides == nil {
 		return eff
+	}
+	if overrides.AutoParse != nil {
+		eff.AutoParse = *overrides.AutoParse
 	}
 	if overrides.SummaryEnabled != nil {
 		eff.SummaryEnabled = *overrides.SummaryEnabled
@@ -186,6 +190,12 @@ func resolveFileImportProcessConfig(
 	eff := ResolveProcessConfig(kb, processOverrides)
 	if enableMultimodel != nil && (processOverrides == nil || processOverrides.EnableMultimodel == nil) {
 		eff.EnableMultimodel = *enableMultimodel
+	}
+	// A disabled automatic parse never reaches the VLM/ASR/parser stages, so
+	// their upload-time prerequisites do not apply. The file is still stored
+	// and can be parsed later via the reparse endpoint.
+	if !eff.AutoParse {
+		return eff, nil
 	}
 
 	if processOverrides != nil {

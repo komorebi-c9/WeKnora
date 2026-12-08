@@ -21,6 +21,7 @@ type fakeOrionUserService struct {
 	interfaces.UserService
 	user         *types.User
 	resolveErr   error
+	getByIDErr   error
 	resolveCalls int
 	getByIDCalls int
 }
@@ -35,6 +36,9 @@ func (f *fakeOrionUserService) ResolveOrionUser(_ context.Context, _ string) (*t
 
 func (f *fakeOrionUserService) GetUserByID(_ context.Context, id string) (*types.User, error) {
 	f.getByIDCalls++
+	if f.getByIDErr != nil {
+		return nil, f.getByIDErr
+	}
 	if f.user != nil && f.user.ID == id {
 		return f.user, nil
 	}

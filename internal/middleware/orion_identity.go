@@ -132,10 +132,62 @@ func writeOrionAuthError(c *gin.Context, err error, realm string) {
 	c.Abort()
 }
 
+// orionIdentity holds the post-validation Orion identity: the workspace and
+// role are derived from the validated Orion user, never from a request header.
+type orionIdentity struct {
+	User     *types.User
+	Tenant   *types.Tenant
+	TenantID uint64
+	Role     types.TenantRole
+}
+
+// authorizeOrionIdentity validates a resolved Orion user and writes the
+// matching error response on failure. Both the dedicated NS-SK routes and the
+// global /api/v1 NS-SK channel use it so tenant status and role checks cannot
+// drift between surfaces.
+func authorizeOrionIdentity(
+	c *gin.Context,
+	realm string,
+	user *types.User,
+	members interfaces.TenantMemberService,
+	tenants interfaces.TenantService,
+	cfg *config.Config,
+) (orionIdentity, bool) {
+	ctx := c.Request.Context()
+	if user == nil || !user.IsActive {
+		writeOrionAuthError(c, service.ErrOrionCredentialInvalid, realm)
+		return orionIdentity{}, false
+	}
+
+	tenantID := user.TenantID
+	if tenantID == 0 {
+		c.JSON(http.StatusForbidden, gin.H{"error": "workspace unavailable"})
+		c.Abort()
+		return orionIdentity{}, false
+	}
+	tenant, err := tenants.GetTenantByID(ctx, tenantID)
+	if err != nil || tenant == nil {
+		c.JSON(http.StatusForbidden, gin.H{"error": "workspace unavailable"})
+		c.Abort()
+		return orionIdentity{}, false
+	}
+	if strings.EqualFold(tenant.Status, "inactive") || strings.EqualFold(tenant.Status, "disabled") {
+		c.JSON(http.StatusForbidden, gin.H{"error": "workspace inactive"})
+		c.Abort()
+		return orionIdentity{}, false
+	}
+	role, ok := resolveTenantRole(ctx, members, user, tenantID, false, cfg)
+	if !ok {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Forbidden: not a member of this workspace"})
+		c.Abort()
+		return orionIdentity{}, false
+	}
+	return orionIdentity{User: user, Tenant: tenant, TenantID: tenantID, Role: role}, true
+}
+
 // OrionSKAuth authenticates an HTTP API with the caller's Orion NS-SK. The
-// workspace and role come from the validated Orion identity, never from a
-// request-supplied tenant header. The resolved identity is attached through
-// applyAuthSession so the regular KB guards and handlers see a normal user.
+// resolved identity is attached through applyAuthSession so the regular KB
+// guards and handlers see a normal user.
 func OrionSKAuth(
 	resolver *OrionIdentityResolver,
 	members interfaces.TenantMemberService,
@@ -160,42 +212,18 @@ func OrionSKAuth(
 			writeOrionAuthError(c, err, "weknora-orion")
 			return
 		}
-		if user == nil || !user.IsActive {
-			writeOrionAuthError(c, service.ErrOrionCredentialInvalid, "weknora-orion")
-			return
-		}
-
-		tenantID := user.TenantID
-		if tenantID == 0 {
-			c.JSON(http.StatusForbidden, gin.H{"error": "workspace unavailable"})
-			c.Abort()
-			return
-		}
-		tenant, err := tenants.GetTenantByID(ctx, tenantID)
-		if err != nil || tenant == nil {
-			c.JSON(http.StatusForbidden, gin.H{"error": "workspace unavailable"})
-			c.Abort()
-			return
-		}
-		if strings.EqualFold(tenant.Status, "inactive") || strings.EqualFold(tenant.Status, "disabled") {
-			c.JSON(http.StatusForbidden, gin.H{"error": "workspace inactive"})
-			c.Abort()
-			return
-		}
-		role, ok := resolveTenantRole(ctx, members, user, tenantID, false, cfg)
+		identity, ok := authorizeOrionIdentity(c, "weknora-orion", user, members, tenants, cfg)
 		if !ok {
-			c.JSON(http.StatusForbidden, gin.H{"error": "Forbidden: not a member of this workspace"})
-			c.Abort()
 			return
 		}
 
 		applyAuthSession(c, authSession{
-			User:        user,
-			Principal:   types.Principal{Type: types.PrincipalWebUser, ID: user.ID},
-			TenantID:    tenantID,
-			Tenant:      tenant,
-			Role:        role,
-			SystemAdmin: user.IsSystemAdmin,
+			User:        identity.User,
+			Principal:   types.Principal{Type: types.PrincipalWebUser, ID: identity.User.ID},
+			TenantID:    identity.TenantID,
+			Tenant:      identity.Tenant,
+			Role:        identity.Role,
+			SystemAdmin: identity.User.IsSystemAdmin,
 			AuthSource:  types.AuthSourceOrionSK,
 		})
 		c.Next()
