@@ -90,7 +90,7 @@ type HTTPModelCatalog struct {
 //
 // The catalogue is read from the OpenAI-compatible gateway face
 // (GET {root}/v1/models), not the console management API: the gateway is the
-// surface inference actually goes through, and the shared License SK is the
+// surface inference actually goes through, and the shared Orion API Key is the
 // credential it accepts.
 func NewModelCatalog(baseURL string, timeout time.Duration) *HTTPModelCatalog {
 	root := strings.TrimRight(strings.TrimSpace(baseURL), "/")
@@ -325,7 +325,7 @@ func (c *HTTPModelCatalog) doJSON(
 	if err != nil {
 		return fmt.Errorf("%w: %v", ErrUnavailable, err)
 	}
-	// Orion accepts the License SK via NS-APIKEY (Authorization: Bearer works
+	// Orion accepts the Orion API Key via NS-APIKEY (Authorization: Bearer works
 	// too, but the dedicated header cannot collide with a proxied upstream).
 	// The key also goes out as NS-SK so Orion's rename of that header never
 	// needs a matching change here.

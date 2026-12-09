@@ -48,7 +48,7 @@ X-API-Key: <api_key>
 ### NS-SK（Orion 用户） {#_2-1-ns-sk-orion-用户}
 
 ```
-NS-SK: <Orion License SK>
+NS-SK: <Orion API Key>
 ```
 
 也接受 `NS-APIKEY` / `X-Orion-Api-Key` 旧头名，以及 `Authorization: Bearer <NS-SK>`（仅当 Bearer 值符合 `sk-...` 形状时）。

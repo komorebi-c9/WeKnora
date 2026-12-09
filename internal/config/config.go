@@ -433,7 +433,7 @@ type OIDCAuthConfig struct {
 //
 // Only one upstream call is ever made (GET me_path), so there is no token
 // endpoint, secret or scope here: WeKnora forwards the caller's own
-// credential — an NS-TOKEN session assertion or a License SK (sk-...) — and
+// credential — an NS-TOKEN session assertion or an Orion API Key (sk-...) — and
 // lets Orion decide whether it is valid.
 type OrionAuthConfig struct {
 	// Enable turns Orion into the identity provider. While false the
@@ -476,7 +476,7 @@ func (c *OrionAuthConfig) Timeout() time.Duration {
 // OrionModelConfig describes how WeKnora sources models from Orion.
 //
 // There is deliberately no API key here: the credential is one platform-wide
-// Orion License SK configured at runtime by a system admin in the model
+// Orion API Key configured at runtime by a system admin in the model
 // management page (persisted encrypted in system_settings under
 // "orion.api_key") and shared by every workspace. There is deliberately
 // no base URL either: Orion is one gateway service shared with the identity

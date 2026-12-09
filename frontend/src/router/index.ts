@@ -313,7 +313,7 @@ async function exchangeOrionOnce(authStore: ReturnType<typeof useAuthStore>): Pr
   orionExchangeAttempted = true
   try {
     // The credential may come from the landing URL: ?NS-TOKEN=... (the form the
-    // Orion console produces) or ?sk=sk-... (a License SK). It was already
+    // Orion console produces) or ?sk=sk-... (an Orion API Key). It was already
     // stripped from the address bar by consumeOrionUrlCredential(); forward it
     // as a header so it is not written to any access log on the way to the API.
     const response = await exchangeOrionToken(consumedOrionCredential())
@@ -349,7 +349,7 @@ async function resyncWithOrion(authStore: ReturnType<typeof useAuthStore>): Prom
   }
 }
 
-/** Route target with the Orion credential (NS-TOKEN or License SK) removed. */
+/** Route target with the Orion credential (NS-TOKEN or Orion API Key) removed. */
 function targetWithoutOrionAssertion(to: RouteLocationNormalized) {
   const query = { ...to.query }
   let changed = false
@@ -370,7 +370,7 @@ router.beforeEach(async (to, from, next) => {
   const authStore = useAuthStore()
 
   // 落地地址可能带 ?NS-TOKEN=...（Orion 控制台生成的链接就是这个形态）或
-  // ?sk=... / ?ns-sk=...（License SK）。尽早读一次：不管后面走哪条分支，
+  // ?sk=... / ?ns-sk=...（Orion API Key）。尽早读一次：不管后面走哪条分支，
   // 都先把凭据从地址栏抹掉。
   consumeOrionUrlCredential()
   // 新 sk 跳转必须丢弃网关可能优先读取的旧 NS-SK/NS-APIKEY Cookie。

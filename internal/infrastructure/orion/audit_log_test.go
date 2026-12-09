@@ -11,7 +11,7 @@ import (
 )
 
 // TestPushAuditLogSendsContract pins the wire contract of
-// POST /v1/audit/logs: the License SK travels in both headers and the body
+// POST /v1/audit/logs: the Orion API Key travels in both headers and the body
 // uses the console API's camelCase field names.
 func TestPushAuditLogSendsContract(t *testing.T) {
 	var gotPath, gotMethod, gotKey, gotSK, gotContentType string

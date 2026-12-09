@@ -78,7 +78,7 @@ type orionTenantState struct {
 
 // OrionModelSync pulls the platform-wide catalogue from Orion and keeps every
 // workspace's rows in step with it. All tenants share one credential (the
-// global Orion License SK from OrionCredentialStore), so every user sees the
+// global Orion API Key from OrionCredentialStore), so every user sees the
 // same models.
 //
 // It writes through the repository directly, deliberately bypassing the

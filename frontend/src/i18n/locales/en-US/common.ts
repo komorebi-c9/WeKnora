@@ -94,11 +94,11 @@ export default {
       },
       welcome: {
         title: 'Welcome to Lolr',
-        desc: 'A few quick steps to get you familiar with knowledge bases, chat and agents. Click "Next" to begin.'
+        desc: 'A few quick steps to get you familiar with knowledge bases and model setup. Click "Next" to begin.'
       },
       knowledge: {
         title: 'Create your knowledge base',
-        desc: 'Everything starts here: upload documents, web pages or FAQs and Lolr parses and indexes them automatically. Click here to open knowledge bases.'
+        desc: 'Everything starts here: upload documents, web pages or FAQs and Lolr parses and indexes them automatically. Click "Create a knowledge base" in the top-right toolbar to get started.'
       },
       chat: {
         title: 'Start an AI chat',
@@ -110,15 +110,15 @@ export default {
       },
       settings: {
         title: 'Account & settings',
-        desc: 'Open this to manage your account, members and system settings. You can reopen this tour from the help button next to your name at the top of this menu.'
+        desc: 'Click "All settings" in the top-right toolbar, next to the create button, to manage your account, members and system settings. You can reopen this tour from the command palette (⌘K / Ctrl+K) by searching for "Product tour".'
       },
       models: {
         title: 'Configure your models',
-        desc: 'A key step: add chat, embedding and other models in Model Management so knowledge bases work.'
+        desc: 'A key step: add chat, embedding and other models in Model Management so knowledge bases work. Models from Orion require a system admin to configure the global Orion API Key (sk-…) and sync them before any member can use them. Regular members cannot configure it — ask your system admin.'
       },
       done: {
         title: 'You are all set',
-        desc: 'You now know the essentials — start building your knowledge assistant! Revisit this tour anytime from the help button next to your name in this menu.'
+        desc: 'You now know the essentials — start building your knowledge assistant! Revisit this tour anytime from the command palette (⌘K / Ctrl+K) by searching for "Product tour".'
       }
     }
   },

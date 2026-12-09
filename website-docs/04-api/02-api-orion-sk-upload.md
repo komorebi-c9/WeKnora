@@ -76,7 +76,7 @@ curl 'http://192.168.2.23:9298/lolr-knowledge/api/v1/orion/knowledge-bases?permi
 
 | 请求头 | 说明 |
 | --- | --- |
-| `NS-SK` | 推荐，Orion License SK |
+| `NS-SK` | 推荐，Orion API Key |
 | `NS-APIKEY` | 旧头名，兼容保留 |
 | `X-Orion-Api-Key` | Orion 旧头名，兼容保留 |
 | `Authorization: Bearer <NS-SK>` | 仅当 Bearer 值符合 SK 格式时接受；WeKnora JWT/端点 token 不会被转发到 Orion |

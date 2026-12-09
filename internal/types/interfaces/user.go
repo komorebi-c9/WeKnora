@@ -33,7 +33,7 @@ type UserService interface {
 	) (*types.OIDCCallbackResponse, error)
 	// LoginWithOrion validates an Orion credential and issues a local session
 	// in the shape of Login. Both shapes Orion accepts are supported: a
-	// session assertion (NS-TOKEN) and a License SK (sk-...); the shape is
+	// session assertion (NS-TOKEN) and an Orion API Key (sk-...); the shape is
 	// detected from the value itself. Exactly one upstream call is made.
 	// The user id and org id are taken exclusively from the validated
 	// identity: callers must never supply them, otherwise a public number

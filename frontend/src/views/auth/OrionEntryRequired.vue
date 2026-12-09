@@ -51,7 +51,7 @@ async function retry() {
   loading.value = true
   failed.value = false
   try {
-    // 复用本次页面加载期间从地址栏取到并已抹除的凭据（NS-TOKEN 或 License SK，若有）。
+    // 复用本次页面加载期间从地址栏取到并已抹除的凭据（NS-TOKEN 或 Orion API Key，若有）。
     const response = await exchangeOrionToken(consumeOrionUrlCredential())
     if (response?.success && response.token) {
       persistLoginResponse(authStore, response)

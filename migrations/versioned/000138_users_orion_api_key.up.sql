@@ -3,7 +3,7 @@
 --
 -- Background:
 --   * WeKnora now sources its model catalogue from Orion (ORION_MODEL_ENABLE).
---     The catalogue is per-user: each user's Orion License SK decides which
+--     The catalogue is per-user: each user's Orion API Key decides which
 --     models they may see and consume, so the credential has to live on the
 --     user row rather than in a process-wide environment variable.
 --   * The value is encrypted at rest by the application (EncryptedString,

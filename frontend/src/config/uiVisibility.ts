@@ -148,8 +148,7 @@ export const HIDDEN_TENANT_MEMBER_ACTIONS = new Set<HiddenTenantMemberActionKey>
  *   chat      → 「发起智能对话」
  *               （左侧栏已随 HIDDEN_SIDEBAR_MENU_PATHS 隐藏「新对话」）
  *
- * 当前全局新手引导已随 HIDDEN_NEW_USER_GUIDE 整体关闭、组件不再挂载，
- * 这组步骤开关保留原值，便于将来恢复引导时继续沿用。
+ * 当前全局新手引导已启用，仍跳过以上三步，只保留 5 步。
  */
 export const HIDDEN_GUIDE_STEP_KEYS = ['assistant', 'agents', 'chat'] as const
 
@@ -261,12 +260,12 @@ export const HIDDEN_SIDEBAR_PANEL = true
  * 全局新手引导（../components/NewUserGuide.vue）。
  * true 即完全不挂载该组件：首次进入不再自动播放，
  * 用户头像下拉里的「重新打开引导」与命令面板的「新手引导」项也一并失效。
- * 纯展示开关。
+ * 纯展示开关；当前为 false，组件挂载并在首次进入时自动播放。
  *
  * 注意：情境引导（ContextualGuide 等）由 isGlobalUserGuideDone() 门控，
  * 该函数在本开关为 true 时短路返回 true，情境引导仍会正常显示。
  */
-export const HIDDEN_NEW_USER_GUIDE = true
+export const HIDDEN_NEW_USER_GUIDE = false
 
 /**
  * 资源列表页筛选栏里的「本空间」scope（../components/ResourceListToolbar.vue 的

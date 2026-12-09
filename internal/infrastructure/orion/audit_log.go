@@ -34,7 +34,7 @@ type AuditLogInput struct {
 //
 // serviceRoot is the Orion service root including the "/orion" prefix, so the
 // request goes to {serviceRoot}/v1/audit/logs. apiKey is the platform-wide
-// License SK and travels in both NS-APIKEY and NS-SK (setAPIKeyHeaders), the
+// Orion API Key and travels in both NS-APIKEY and NS-SK (setAPIKeyHeaders), the
 // same headers the model and asset sides use.
 //
 // The response envelope is read only to decide success: Orion answers

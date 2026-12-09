@@ -15,7 +15,7 @@ import (
 )
 
 // OrionAPIKeySettingKey is the system_settings row that holds the
-// platform-wide Orion License SK. The value is the ciphertext produced by
+// platform-wide Orion API Key. The value is the ciphertext produced by
 // utils.EncryptAESGCM ("enc:v1:..."), JSON-encoded as a string so the
 // jsonb column roundtrips it losslessly.
 //
@@ -116,7 +116,7 @@ func (s *OrionCredentialStore) SaveAPIKey(ctx context.Context, apiKey string) er
 		Value:           types.JSON(encoded),
 		ValueType:       "string",
 		Category:        "orion",
-		Description:     "Orion License SK（全局）。由平台管理员在模型管理页面配置，所有工作空间共用。",
+		Description:     "Orion API Key（全局）。由平台管理员在模型管理页面配置，所有工作空间共用。",
 		IsSecret:        true,
 		RequiresRestart: false,
 		LastModifiedBy:  actor,

@@ -43,7 +43,7 @@ const (
 
 // LoginWithOrion validates an Orion credential and issues a WeKnora session
 // for the identity Orion reports. Both credential shapes Orion accepts are
-// supported: a session assertion (NS-TOKEN) and a License SK (sk-...). The
+// supported: a session assertion (NS-TOKEN) and an Orion API Key (sk-...). The
 // shape is detected from the value itself (see orion.NewCredential), so the
 // caller does not have to say which one it is holding.
 //

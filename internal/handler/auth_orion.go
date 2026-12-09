@@ -19,11 +19,11 @@ const (
 	// orionTokenHeaderAlt lets a reverse proxy or service forward the
 	// assertion without colliding with the NS-TOKEN name.
 	orionTokenHeaderAlt = "X-Orion-Token"
-	// orionAPIKeyHeader is the header Orion's gateway uses for a License SK.
+	// orionAPIKeyHeader is the header Orion's gateway uses for an Orion API Key.
 	// It is the machine-facing counterpart of NS-TOKEN.
 	orionAPIKeyHeader = "NS-APIKEY"
 	// orionAPIKeyHeaderSK is the name Orion is migrating the SK header to.
-	// Both names are accepted everywhere a License SK may arrive, so a jump
+	// Both names are accepted everywhere an Orion API Key may arrive, so a jump
 	// link or proxy that switches to NS-SK keeps working without a release on
 	// this side (the outbound side sends both as well).
 	orionAPIKeyHeaderSK = "NS-SK"
@@ -40,8 +40,8 @@ const (
 
 // OrionExchange godoc
 // @Summary      用 Orion 凭据换取 WeKnora 会话
-// @Description  校验调用方携带的 Orion 凭据（NS-TOKEN 会话凭据或 License SK），首次进入时按 Orion 的用户编号与机构编号开通本地用户、工作空间与成员关系，随后签发 WeKnora 的访问令牌与续期令牌。
-// @Description  同时支持两种凭据：请求带 NS-TOKEN 时优先使用它；完全没有 NS-TOKEN 时才解析 License SK（sk-...）。两者都没有则拒绝。
+// @Description  校验调用方携带的 Orion 凭据（NS-TOKEN 会话凭据或 Orion API Key），首次进入时按 Orion 的用户编号与机构编号开通本地用户、工作空间与成员关系，随后签发 WeKnora 的访问令牌与续期令牌。
+// @Description  同时支持两种凭据：请求带 NS-TOKEN 时优先使用它；完全没有 NS-TOKEN 时才解析 Orion API Key（sk-...）。两者都没有则拒绝。
 // @Description  用户编号与机构编号只能取自 Orion 的校验结果，请求体中传入的编号一律忽略。
 // @Tags         认证
 // @Accept       json
@@ -94,13 +94,13 @@ func (h *AuthHandler) OrionExchange(c *gin.Context) {
 // a deployment realistically uses.
 //
 // Two credential shapes are accepted, mirroring Orion's own authentication:
-// a session assertion (NS-TOKEN) and a License SK (sk-...). An assertion
+// a session assertion (NS-TOKEN) and an Orion API Key (sk-...). An assertion
 // always wins: the SK carriers are only consulted once every assertion carrier
 // is empty, so existing deployments keep their behaviour until they start
 // sending SKs. Explicit carriers (header / query / body) outrank cookies, so a
 // stale session cookie cannot mask a fresh credential carried by the link.
 //
-// The License SK is accepted under both header names Orion has used for it,
+// The Orion API Key is accepted under both header names Orion has used for it,
 // NS-APIKEY and NS-SK, on every carrier (header / query / body / cookie): a
 // jump link or gateway that adopts the new name must not need a change here.
 func orionCredentialFromRequest(c *gin.Context) string {
@@ -111,7 +111,7 @@ func orionCredentialFromRequest(c *gin.Context) string {
 	if value := strings.TrimSpace(c.GetHeader(orionTokenHeaderAlt)); value != "" {
 		return value
 	}
-	// 2. License SK, explicit header carriers. NS-APIKEY is the historical
+	// 2. Orion API Key, explicit header carriers. NS-APIKEY is the historical
 	// name, NS-SK the one Orion is migrating to; both are read.
 	if value := strings.TrimSpace(c.GetHeader(orionAPIKeyHeader)); value != "" {
 		return value
@@ -137,7 +137,7 @@ func orionCredentialFromRequest(c *gin.Context) string {
 	if value := strings.TrimSpace(c.Query("ns_token")); value != "" {
 		return value
 	}
-	// 4. License SK via query, the shape an "open from Orion" link uses when
+	// 4. Orion API Key via query, the shape an "open from Orion" link uses when
 	// it ships an SK instead of a session cookie.
 	if value := strings.TrimSpace(c.Query(orionAPIKeyHeader)); value != "" {
 		return value

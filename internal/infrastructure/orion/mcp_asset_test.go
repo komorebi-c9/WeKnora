@@ -11,7 +11,7 @@ import (
 )
 
 // TestCreateMCPSendsAuthenticatedAsset pins the wire contract of
-// POST /v1/assets/mcp: the License SK travels in NS-APIKEY, the streamable
+// POST /v1/assets/mcp: the Orion API Key travels in NS-APIKEY, the streamable
 // HTTP + aggregated payload is encoded as documented, and the envelope's data
 // is not needed to decide success.
 func TestCreateMCPSendsAuthenticatedAsset(t *testing.T) {

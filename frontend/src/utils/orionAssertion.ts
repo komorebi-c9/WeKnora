@@ -1,7 +1,7 @@
 /**
  * Orion 凭据可能由门户以 URL 参数的形式挂在落地地址上：
  *   - 会话凭据：`?NS-TOKEN=...`（Orion 控制台生成的链接就是这个形态）
- *   - License SK：`?sk=sk-...` / `?NS-APIKEY=sk-...` / `?NS-SK=sk-...` / `?ns-sk=sk-...`
+ *   - Orion API Key：`?sk=sk-...` / `?NS-APIKEY=sk-...` / `?NS-SK=sk-...` / `?ns-sk=sk-...`
  *     （Orion 正在把 SK 的请求头从 NS-APIKEY 改名为 NS-SK，大小写/连字符写法都认）
  * Orion 自己的提取顺序就是 Header → Query → Cookie。地址栏会把它带进历史记录、
  * Referer 与截图，所以这里在首次读取时立刻从 URL 抹掉，并只保存在内存里。
@@ -25,11 +25,11 @@ const ORION_API_KEY_KEYS = [
 /** 落地地址上所有需要摘除的 Orion 凭据参数名。 */
 export const ORION_CREDENTIAL_QUERY_KEYS = [...ORION_TOKEN_KEYS, ...ORION_API_KEY_KEYS]
 
-/** Orion 凭据：会话 NS-TOKEN 与 License SK 二选一（或同时出现，由后端优先取 token）。 */
+/** Orion 凭据：会话 NS-TOKEN 与 Orion API Key 二选一（或同时出现，由后端优先取 token）。 */
 export interface OrionCredential {
   /** NS-TOKEN 会话凭据。 */
   token?: string
-  /** License SK（sk-...）。 */
+  /** Orion API Key（sk-...）。 */
   apiKey?: string
 }
 

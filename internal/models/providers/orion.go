@@ -11,7 +11,7 @@
 //     Orion's catalogue but the gateway has no route). The ASR model type is
 //     still declared here so a speech model can be synced and starts working
 //     the moment Orion ships the route.
-//   - Authentication is the caller's Orion License SK. WeKnora stores it per
+//   - Authentication is the caller's Orion API Key. WeKnora stores it per
 //     user (users.orion_api_key) and writes it on the model row, so the
 //     standard Bearer convention applies.
 package providers

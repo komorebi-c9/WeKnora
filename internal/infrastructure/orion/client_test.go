@@ -299,7 +299,7 @@ func TestMeRejectsEmptyCredential(t *testing.T) {
 }
 
 // TestNewCredentialClassifiesByShape pins the rule that decides which header
-// a credential travels in: an "sk-" prefix is a License SK, everything else
+// a credential travels in: an "sk-" prefix is an Orion API Key, everything else
 // is a session assertion. It is case-insensitive and tolerates whitespace,
 // because the value may come straight from a query string.
 func TestNewCredentialClassifiesByShape(t *testing.T) {

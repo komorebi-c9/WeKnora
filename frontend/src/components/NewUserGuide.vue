@@ -41,9 +41,8 @@ const steps = computed<SpotlightGuideStep[]>(() => {
     ...(assistant.entry !== 'palette' ? [assistantStep.value] : []),
     {
       key: 'knowledge',
-      target: '[data-guide="nav-knowledge-bases"]',
-      placement: 'right',
-      before: () => uiStore.expandSidebar({ persist: false }),
+      target: '[data-guide="kb-list-create"]',
+      placement: 'bottom',
     },
     {
       key: 'agents',
@@ -60,9 +59,8 @@ const steps = computed<SpotlightGuideStep[]>(() => {
     },
     {
       key: 'settings',
-      target: '[data-guide="user-menu"]',
-      placement: 'right',
-      before: () => uiStore.expandSidebar({ persist: false }),
+      target: '[data-guide="kb-list-settings"]',
+      placement: 'bottom',
     },
     {
       key: 'models',

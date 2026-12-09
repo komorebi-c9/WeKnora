@@ -165,7 +165,7 @@ type saveOrionAPIKeyRequest struct {
 
 // GetAPIKey godoc
 // @Summary      查看全局 Orion API Key 配置状态
-// @Description  返回全局 Orion License SK 是否已配置及其掩码（仅系统管理员）。原文永不返回。
+// @Description  返回全局 Orion API Key 是否已配置及其掩码（仅系统管理员）。原文永不返回。
 // @Tags         模型管理
 // @Produce      json
 // @Success      200  {object}  map[string]interface{}  "{configured, key_hint}"
@@ -199,13 +199,13 @@ func (h *OrionModelHandler) GetAPIKey(c *gin.Context) {
 
 // SaveAPIKey godoc
 // @Summary      保存全局 Orion API Key
-// @Description  校验并加密保存全局 Orion License SK（仅系统管理员）。保存为同步操作，
+// @Description  校验并加密保存全局 Orion API Key（仅系统管理员）。保存为同步操作，
 //               成功返回后立即全局生效；所有工作空间的模型同步在后台异步触发，
 //               同步失败不影响保存结果。
 // @Tags         模型管理
 // @Accept       json
 // @Produce      json
-// @Param        body  body      saveOrionAPIKeyRequest  true  "Orion License SK"
+// @Param        body  body      saveOrionAPIKeyRequest  true  "Orion API Key"
 // @Success      200   {object}  map[string]interface{}  "保存成功"
 // @Failure      400   {object}  errors.AppError         "key 非法"
 // @Failure      500   {object}  errors.AppError         "保存失败"
@@ -249,7 +249,7 @@ type orionAPIKeyRevokeResponse struct {
 
 // DeleteAPIKey godoc
 // @Summary      取消全局 Orion API Key 授权
-// @Description  清除全局 Orion License SK 并删除所有工作空间中由该凭证同步出来的模型（仅系统管理员）；先清凭证再清模型，避免被重新写回。
+// @Description  清除全局 Orion API Key 并删除所有工作空间中由该凭证同步出来的模型（仅系统管理员）；先清凭证再清模型，避免被重新写回。
 // @Tags         模型管理
 // @Produce      json
 // @Success      200  {object}  map[string]interface{}  "{deleted_models}"

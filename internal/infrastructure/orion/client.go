@@ -6,7 +6,7 @@
 // are accepted, mirroring what Orion itself accepts on that endpoint:
 //
 //   - a session assertion (NS-TOKEN), forwarded as the NS-TOKEN header;
-//   - a License SK ("sk-..."), forwarded as both NS-APIKEY and NS-SK so
+//   - an Orion API Key ("sk-..."), forwarded as both NS-APIKEY and NS-SK so
 //     Orion's header rename cannot break the call.
 //
 // The shape is what tells them apart: see NewCredential. The user identity is
@@ -38,17 +38,17 @@ const (
 
 	// tokenHeader is the header Orion reads a session assertion from.
 	tokenHeader = "NS-TOKEN"
-	// apiKeyHeader is the header name Orion historically read a License SK
+	// apiKeyHeader is the header name Orion historically read an Orion API Key
 	// from. Its own gateway accepts the SK as Authorization: Bearer too, but
 	// the dedicated header cannot collide with a proxied upstream.
 	apiKeyHeader = "NS-APIKEY"
-	// apiKeyHeaderSK is the name Orion is migrating the License SK header to.
+	// apiKeyHeaderSK is the name Orion is migrating the Orion API Key header to.
 	// Every outbound call carries the key in BOTH headers (see
 	// setAPIKeyHeaders): the rename then never needs a lockstep release here,
 	// and an Orion that still reads the old name keeps working.
 	apiKeyHeaderSK = "NS-SK"
 
-	// apiKeyPrefix is the shape every Orion License SK starts with. It is
+	// apiKeyPrefix is the shape every Orion API Key starts with. It is
 	// what lets an opaque credential (a jump URL, a forwarded header) be
 	// classified without any out-of-band hint.
 	apiKeyPrefix = "sk-"
@@ -92,7 +92,7 @@ type Identity struct {
 //
 // Kind is derived from the value's shape (see NewCredential), not from the
 // carrier it arrived in: Orion's console can hand either shape over in the
-// same query parameter, and a License SK is still an SK when it comes in
+// same query parameter, and an Orion API Key is still an SK when it comes in
 // through a header named NS-TOKEN.
 type Credential struct {
 	// Value is the raw credential. It is never logged.
@@ -107,11 +107,11 @@ type CredentialKind int
 const (
 	// CredentialToken is an Orion session assertion (JWT), sent as NS-TOKEN.
 	CredentialToken CredentialKind = iota
-	// CredentialAPIKey is an Orion License SK, sent as NS-APIKEY.
+	// CredentialAPIKey is an Orion API Key, sent as NS-APIKEY.
 	CredentialAPIKey
 )
 
-// APIKeyShape reports whether value looks like an Orion License SK rather
+// APIKeyShape reports whether value looks like an Orion API Key rather
 // than a session assertion. The comparison is case-insensitive because the
 // prefix is a format marker, not part of the secret's entropy.
 func APIKeyShape(value string) bool {
@@ -119,7 +119,7 @@ func APIKeyShape(value string) bool {
 }
 
 // NewCredential classifies a raw credential by shape: an "sk-" prefix means
-// a License SK, anything else is treated as a session assertion.
+// an Orion API Key, anything else is treated as a session assertion.
 func NewCredential(value string) Credential {
 	value = strings.TrimSpace(value)
 	if APIKeyShape(value) {
@@ -259,7 +259,7 @@ func (v *flexibleOrgID) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// setAPIKeyHeaders attaches a License SK to req under every header name Orion
+// setAPIKeyHeaders attaches an Orion API Key to req under every header name Orion
 // has used for it.
 //
 // Orion is renaming the SK header from NS-APIKEY to NS-SK. Sending both keeps
@@ -273,7 +273,7 @@ func setAPIKeyHeaders(req *http.Request, apiKey string) {
 
 // Me validates credential against Orion and returns the caller's identity.
 //
-// A session assertion travels as NS-TOKEN, a License SK as NS-APIKEY and
+// A session assertion travels as NS-TOKEN, an Orion API Key as NS-APIKEY and
 // NS-SK at once (see setAPIKeyHeaders), which is the same split Orion's own
 // authentication middleware performs.
 func (c *HTTPClient) Me(ctx context.Context, credential Credential) (*Identity, error) {

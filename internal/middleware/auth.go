@@ -198,7 +198,7 @@ func AuthWithOrion(
 				return
 			}
 			logger.Warnf(c.Request.Context(), "[auth] bearer token rejected: %v", err)
-			// sk-... is an Orion License SK, never a WeKnora JWT. Only fall
+			// sk-... is an Orion API Key, never a WeKnora JWT. Only fall
 			// back to it after JWT validation failed and no explicit Orion
 			// header was presented.
 			if orion.APIKeyShape(token) {

@@ -3,7 +3,7 @@
 --
 -- Background:
 --   * Model synchronisation no longer reads a credential per user row.
---     Instead a single global Orion License SK is configured by the platform
+--     Instead a single global Orion API Key is configured by the platform
 --     administrator at runtime (stored encrypted in system_settings under
 --     the key "orion.api_key") and shared by every workspace.
 --   * The per-user column (added by migration 000138) is therefore dead

@@ -35,7 +35,7 @@ func newOrionCredentialContext(
 }
 
 // TestOrionCredentialPrefersAssertion pins the rule the exchange endpoint
-// promises: an NS-TOKEN always wins, and the License SK is only consulted when
+// promises: an NS-TOKEN always wins, and the Orion API Key is only consulted when
 // every assertion carrier is empty. A regression here would silently switch
 // existing SSO deployments onto the SK path.
 func TestOrionCredentialPrefersAssertion(t *testing.T) {

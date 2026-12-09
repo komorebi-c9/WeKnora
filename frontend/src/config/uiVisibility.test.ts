@@ -264,21 +264,22 @@ test('the whole sidebar panel is hidden', () => {
   )
 })
 
-test('the global new user guide is not mounted at all', () => {
-  assert.equal(HIDDEN_NEW_USER_GUIDE, true)
+test('the global new user guide is enabled and its wiring stays intact', () => {
+  assert.equal(HIDDEN_NEW_USER_GUIDE, false)
   assert.match(
     platformLayoutSource,
     /<NewUserGuide v-if="!HIDDEN_NEW_USER_GUIDE"/,
     '全局新手引导未按开关条件挂载',
   )
-  // 引导不播完，情境引导就会一直等 isGlobalUserGuideDone() 的信号；
+  // 开关翻回 true 时组件不挂载，情境引导不能等它播完；
   // 该函数必须在开关为 true 时直接放行，否则情境引导永不显示。
   assert.match(
     contextualGuidesSource,
     /if \(HIDDEN_NEW_USER_GUIDE\) return true/,
     'isGlobalUserGuideDone 未在全局引导关闭时短路放行',
   )
-  // 监听 OPEN_NEW_USER_GUIDE_EVENT 的组件已不挂载，命令面板里的这条命令点了没反应。
+  // 开关为 true 时监听 OPEN_NEW_USER_GUIDE_EVENT 的组件不挂载，
+  // 命令面板需过滤该命令，避免点了没反应。
   assert.match(
     commandPaletteCommandsSource,
     /cmd\.id !== 'open-product-tour'/,

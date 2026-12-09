@@ -307,7 +307,7 @@ export async function getAuthConfig(): Promise<AuthConfigResponse> {
  * 自动携带 Orion 下发的 NS-TOKEN / NS-APIKEY Cookie；服务端同时接受这两种
  * 请求头，供反向代理等场景使用。
  *
- * 两种凭据都支持：会话凭据走 NS-TOKEN，License SK（sk-...）走 NS-APIKEY。
+ * 两种凭据都支持：会话凭据走 NS-TOKEN，Orion API Key（sk-...）走 NS-APIKEY。
  * 两者同时存在时都发出去，由服务端保证“有 token 就用 token，没有才用 SK”。
  * 服务端对 SK 的头部名同时接受 NS-APIKEY 与 NS-SK（Orion 正在改名），这里
  * 两个都发：显式头必须盖住浏览器可能携带的旧 NS-SK Cookie。
