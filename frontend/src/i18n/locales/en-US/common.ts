@@ -110,7 +110,7 @@ export default {
       },
       settings: {
         title: 'Account & settings',
-        desc: 'Click "All settings" in the top-right toolbar, next to the create button, to manage your account, members and system settings. You can reopen this tour from the command palette (⌘K / Ctrl+K) by searching for "Product tour".'
+        desc: 'Click "All settings" in the top-right toolbar, next to the create button, to manage your account, members and system settings.'
       },
       models: {
         title: 'Configure your models',
@@ -118,7 +118,7 @@ export default {
       },
       done: {
         title: 'You are all set',
-        desc: 'You now know the essentials — start building your knowledge assistant! Revisit this tour anytime from the command palette (⌘K / Ctrl+K) by searching for "Product tour".'
+        desc: 'You now know the essentials — start building your knowledge assistant!'
       }
     }
   },

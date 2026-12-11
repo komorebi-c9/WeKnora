@@ -1085,7 +1085,7 @@ onBeforeUnmount(() => {
             </template>
           </div>
           <div class="editor-toolbar__view">
-            <AssistantActionsButton :label="$t('manualEditor.assistant.button')"
+            <AssistantActionsButton v-if="false" :label="$t('manualEditor.assistant.button')"
               :title="$t('manualEditor.assistant.tooltip')" :actions="assistantActions" @mousedown.prevent />
             <t-tooltip placement="top-right" :show-arrow="false">
               <template #content>
