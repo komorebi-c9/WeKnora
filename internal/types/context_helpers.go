@@ -2,6 +2,7 @@ package types
 
 import (
 	"context"
+	"net"
 	"os"
 	"strings"
 )
@@ -53,6 +54,27 @@ func RequestIDFromContext(ctx context.Context) (string, bool) {
 func UserIDFromContext(ctx context.Context) (string, bool) {
 	v, ok := ctx.Value(UserIDContextKey).(string)
 	return v, ok && v != ""
+}
+
+// WithClientIP stores the resolved client IP of an inbound HTTP request on
+// ctx. Empty or unparsable values are ignored so callers can never publish a
+// malformed IP downstream.
+func WithClientIP(ctx context.Context, ip string) context.Context {
+	parsed := net.ParseIP(strings.TrimSpace(ip))
+	if parsed == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, ClientIPContextKey, parsed.String())
+}
+
+// ClientIPFromContext extracts the resolved client IP from ctx, returning ""
+// when it is absent.
+func ClientIPFromContext(ctx context.Context) string {
+	if ctx == nil {
+		return ""
+	}
+	v, _ := ctx.Value(ClientIPContextKey).(string)
+	return v
 }
 
 // WithWikiEditSource marks ctx so wiki page writes performed under it are
@@ -111,6 +133,9 @@ type TaskInitiator struct {
 	Role       TenantRole `json:"role,omitempty"`
 	APIKeyID   uint64     `json:"api_key_id,omitempty"`
 	APIKeyName string     `json:"api_key_name,omitempty"`
+	// ClientIP is the initiator's resolved client IP, restored by workers so
+	// audit events published from async tasks still carry the operator IP.
+	ClientIP string `json:"client_ip,omitempty"`
 	// Agent is set when the task was submitted by an agent acting for UserID.
 	Agent *AuditAgentAction `json:"agent,omitempty"`
 }
@@ -157,6 +182,7 @@ func TaskInitiatorFromContext(ctx context.Context) TaskInitiator {
 	if agent, ok := AuditAgentActionFromContext(ctx); ok {
 		initiator.Agent = &agent
 	}
+	initiator.ClientIP = ClientIPFromContext(ctx)
 	userID, ok := UserIDFromContext(ctx)
 	if !ok || IsSyntheticUserID(userID) {
 		return initiator
@@ -181,6 +207,9 @@ func (i TaskInitiator) Apply(ctx context.Context) context.Context {
 	}
 	if i.Agent != nil {
 		ctx = WithAuditAgentAction(ctx, *i.Agent)
+	}
+	if i.ClientIP != "" {
+		ctx = WithClientIP(ctx, i.ClientIP)
 	}
 	return ctx
 }

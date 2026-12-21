@@ -160,6 +160,7 @@ export default defineConfig({
         target: DEV_PROXY_TARGET,
         changeOrigin: true,
         secure: false,
+        xfwd: true,
         // Streamable HTTP may keep an SSE response open for long-running tools.
         timeout: 3_600_000,
         proxyTimeout: 3_600_000,
@@ -168,6 +169,7 @@ export default defineConfig({
         target: DEV_PROXY_TARGET,
         changeOrigin: true,
         secure: false,
+        xfwd: true,
         // 沙箱终端等 WebSocket 升级请求也走 /api，必须开启 WS 转发，
         // 否则浏览器侧握手失败、前端表现为"一直正在连接"。
         ws: true,
@@ -180,6 +182,7 @@ export default defineConfig({
         target: DEV_PROXY_TARGET,
         changeOrigin: true,
         secure: false,
+        xfwd: true,
       }
     }
   },
@@ -194,6 +197,7 @@ export default defineConfig({
         target: DEV_PROXY_TARGET,
         changeOrigin: true,
         secure: false,
+        xfwd: true,
         timeout: 3_600_000,
         proxyTimeout: 3_600_000,
       },
@@ -201,6 +205,7 @@ export default defineConfig({
         target: DEV_PROXY_TARGET,
         changeOrigin: true,
         secure: false,
+        xfwd: true,
         ws: true,
         timeout: 180_000,
         proxyTimeout: 180_000,
@@ -209,6 +214,7 @@ export default defineConfig({
         target: DEV_PROXY_TARGET,
         changeOrigin: true,
         secure: false,
+        xfwd: true,
       }
     }
   }

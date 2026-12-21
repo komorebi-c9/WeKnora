@@ -126,3 +126,57 @@ func TestOrionAuditPushSkipsWithoutKey(t *testing.T) {
 		t.Fatal("push must not call Orion when no API key is configured")
 	}
 }
+
+func TestOrionAuditPushForwardsClientIPFromContext(t *testing.T) {
+	var gotXFF string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotXFF = r.Header.Get("X-Forwarded-For")
+		_, _ = w.Write([]byte(`{"code":200,"message":"ok"}`))
+	}))
+	defer server.Close()
+
+	svc := &OrionAuditService{
+		cfg: &config.Config{OrionAuth: &config.OrionAuthConfig{BaseURL: server.URL}},
+		getAPIKey: func(context.Context) (string, error) {
+			return "sk-license", nil
+		},
+		users: orionAuditTestUsers{user: &types.User{ID: "u1", Username: "张三"}},
+	}
+
+	// Simulate the worker path: the inbound request context carries the
+	// operator IP, TaskInitiator snapshots it, Apply restores it, and push
+	// forwards it in X-Forwarded-For.
+	requestCtx := types.WithClientIP(context.Background(), "203.0.113.9")
+	requestCtx = context.WithValue(requestCtx, types.UserIDContextKey, "u1")
+	workerCtx := types.TaskInitiatorFromContext(requestCtx).Apply(context.Background())
+
+	if err := svc.push(workerCtx, "上传文件-需求.pdf", OrionAuditLevelInfo, "u1"); err != nil {
+		t.Fatalf("push: %v", err)
+	}
+	if gotXFF != "203.0.113.9" {
+		t.Fatalf("X-Forwarded-For = %q, want 203.0.113.9", gotXFF)
+	}
+}
+
+func TestOrionAuditPushOmitsHeaderWithoutClientIP(t *testing.T) {
+	var gotXFF string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotXFF = r.Header.Get("X-Forwarded-For")
+		_, _ = w.Write([]byte(`{"code":200,"message":"ok"}`))
+	}))
+	defer server.Close()
+
+	svc := &OrionAuditService{
+		cfg: &config.Config{OrionAuth: &config.OrionAuthConfig{BaseURL: server.URL}},
+		getAPIKey: func(context.Context) (string, error) {
+			return "sk-license", nil
+		},
+		users: orionAuditTestUsers{user: &types.User{ID: "u1", Username: "张三"}},
+	}
+	if err := svc.push(context.Background(), "创建知识库-Demo", OrionAuditLevelInfo, "u1"); err != nil {
+		t.Fatalf("push: %v", err)
+	}
+	if gotXFF != "" {
+		t.Fatalf("X-Forwarded-For = %q, want empty", gotXFF)
+	}
+}

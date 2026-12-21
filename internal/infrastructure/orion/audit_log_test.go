@@ -124,3 +124,68 @@ func TestPushAuditLogRequiresCredentials(t *testing.T) {
 		t.Fatalf("empty key: err = %v, want ErrUnauthorized", err)
 	}
 }
+
+// TestPushAuditLogForwardsClientIP pins the transport for the operator IP:
+// Orion reads client_ip from the request context, so the IP travels in
+// X-Forwarded-For and never in the JSON body.
+func TestPushAuditLogForwardsClientIP(t *testing.T) {
+	var gotXFF string
+	var gotInput map[string]any
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotXFF = r.Header.Get("X-Forwarded-For")
+		if err := json.NewDecoder(r.Body).Decode(&gotInput); err != nil {
+			t.Errorf("decode body: %v", err)
+		}
+		_, _ = w.Write([]byte(`{"code":200,"message":"ok"}`))
+	}))
+	defer server.Close()
+
+	input := AuditLogInput{
+		Category:       "orion-知识库",
+		Event:          "创建知识库-Demo",
+		Level:          "info",
+		OperatorUserID: "u1",
+		OperatorName:   "张三",
+		ClientIP:       " 203.0.113.9 ",
+	}
+	if err := PushAuditLog(context.Background(), server.URL+"/orion", "sk-license", input); err != nil {
+		t.Fatalf("PushAuditLog: %v", err)
+	}
+	if gotXFF != "203.0.113.9" {
+		t.Fatalf("X-Forwarded-For = %q, want 203.0.113.9", gotXFF)
+	}
+	if len(gotInput) != 5 {
+		t.Fatalf("body keys = %v, want the fixed 5-field contract", gotInput)
+	}
+	for _, key := range []string{"clientIp", "client_ip", "clientIP"} {
+		if _, exists := gotInput[key]; exists {
+			t.Fatalf("body must not carry %q", key)
+		}
+	}
+}
+
+func TestPushAuditLogOmitsInvalidClientIP(t *testing.T) {
+	for _, raw := range []string{"", "not-an-ip", "203.0.113.9\r\nX-Evil: 1", "203.0.113.9:8080"} {
+		t.Run(raw, func(t *testing.T) {
+			var gotXFF string
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				gotXFF = r.Header.Get("X-Forwarded-For")
+				_, _ = w.Write([]byte(`{"code":200,"message":"ok"}`))
+			}))
+			defer server.Close()
+
+			if err := PushAuditLog(context.Background(), server.URL+"/orion", "sk-license", AuditLogInput{
+				Category: "orion-知识库",
+				Event:    "创建知识库-Demo",
+				Level:    "info",
+				ClientIP: raw,
+			}); err != nil {
+				t.Fatalf("PushAuditLog: %v", err)
+			}
+			if gotXFF != "" {
+				t.Fatalf("X-Forwarded-For = %q, want empty", gotXFF)
+			}
+		})
+	}
+}

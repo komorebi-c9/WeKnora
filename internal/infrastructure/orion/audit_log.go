@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -28,6 +29,10 @@ type AuditLogInput struct {
 	Level          string `json:"level"`
 	OperatorUserID string `json:"operatorUserId"`
 	OperatorName   string `json:"operatorName"`
+	// ClientIP is the operator's resolved client IP. It is not part of the
+	// Orion request body: Orion reads client_ip from the request context, so
+	// PushAuditLog sends it in X-Forwarded-For instead.
+	ClientIP string `json:"-"`
 }
 
 // PushAuditLog writes one audit event to Orion.
@@ -66,6 +71,9 @@ func PushAuditLog(ctx context.Context, serviceRoot, apiKey string, in AuditLogIn
 		return fmt.Errorf("%w: %v", ErrUnavailable, err)
 	}
 	setAPIKeyHeaders(req, apiKey)
+	if ip := net.ParseIP(strings.TrimSpace(in.ClientIP)); ip != nil {
+		req.Header.Set("X-Forwarded-For", ip.String())
+	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Content-Type", "application/json")
 

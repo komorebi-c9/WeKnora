@@ -87,13 +87,19 @@ func (s *OrionAuditService) PublishKnowledgeAudit(
 	go func() {
 		pushCtx, cancel := context.WithTimeout(base, orion.DefaultAuditTimeout)
 		defer cancel()
+		clientIP := types.ClientIPFromContext(pushCtx)
+		logger.Infof(pushCtx,
+			"[orion-audit] pushing event %q operator=%q client_ip=%q",
+			event, actorID, clientIP)
 		defer func() {
 			if recovered := recover(); recovered != nil {
-				logger.Warnf(pushCtx, "[orion-audit] push panicked for event %q: %v", event, recovered)
+				logger.Warnf(pushCtx, "[orion-audit] push panicked for event %q client_ip=%q: %v",
+					event, clientIP, recovered)
 			}
 		}()
 		if err := s.push(pushCtx, event, level, actorID); err != nil {
-			logger.Warnf(pushCtx, "[orion-audit] push failed for event %q: %v", event, err)
+			logger.Warnf(pushCtx, "[orion-audit] push failed for event %q client_ip=%q: %v",
+				event, clientIP, err)
 		}
 	}()
 }
@@ -130,6 +136,7 @@ func (s *OrionAuditService) push(
 		Level:          level,
 		OperatorUserID: actorUserID,
 		OperatorName:   s.operatorName(ctx, actorUserID),
+		ClientIP:       types.ClientIPFromContext(ctx),
 	})
 }
 

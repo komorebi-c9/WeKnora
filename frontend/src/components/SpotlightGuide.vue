@@ -52,6 +52,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { cssViewportSize, getRootZoom, rectToCssPx } from '@/utils/zoom'
 import type { SpotlightGuideStep } from '@/types/spotlightGuide'
 
 const CARD_WIDTH = 340
@@ -88,25 +89,27 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const index = ref(0)
-const vw = ref(window.innerWidth)
-const vh = ref(window.innerHeight)
-const targetRect = ref<DOMRect | null>(null)
+const initialViewport = cssViewportSize()
+const vw = ref(initialViewport.width)
+const vh = ref(initialViewport.height)
+const targetRect = ref<{ left: number; top: number; right: number; bottom: number; width: number; height: number } | null>(null)
 const targetEl = ref<HTMLElement | null>(null)
 const cardSize = ref({ width: CARD_WIDTH, height: 220 })
 
 type HoleRect = { x: number; y: number; width: number; height: number }
 
-const measureNeighborGap = (el: HTMLElement, r: DOMRect) => {
+const measureNeighborGap = (el: HTMLElement, r: NonNullable<typeof targetRect.value>) => {
+  const zoom = getRootZoom()
   let above = PAD
   const prev = el.previousElementSibling
   if (prev) {
-    above = Math.max(0, r.top - prev.getBoundingClientRect().bottom)
+    above = Math.max(0, r.top - rectToCssPx(prev.getBoundingClientRect(), zoom).bottom)
   }
 
   let below = PAD
   const next = el.nextElementSibling
   if (next) {
-    below = Math.max(0, next.getBoundingClientRect().top - r.bottom)
+    below = Math.max(0, rectToCssPx(next.getBoundingClientRect(), zoom).top - r.bottom)
   } else {
     const mb = parseFloat(getComputedStyle(el).marginBottom) || 0
     below = Math.max(0, PAD - mb)
@@ -115,7 +118,7 @@ const measureNeighborGap = (el: HTMLElement, r: DOMRect) => {
   return { above, below }
 }
 
-const computeHighlightHole = (el: HTMLElement, r: DOMRect): HoleRect => {
+const computeHighlightHole = (el: HTMLElement, r: NonNullable<typeof targetRect.value>): HoleRect => {
   const { above, below } = measureNeighborGap(el, r)
   const inset = Math.min(PAD, above, below)
 
@@ -272,8 +275,10 @@ const measureCard = async () => {
 }
 
 const locate = async (retry = 0) => {
-  vw.value = window.innerWidth
-  vh.value = window.innerHeight
+  const zoom = getRootZoom()
+  const viewport = cssViewportSize(zoom)
+  vw.value = viewport.width
+  vh.value = viewport.height
 
   const cur = step.value
   if (!cur.target) {
@@ -300,9 +305,11 @@ const locate = async (retry = 0) => {
     return
   }
 
+  // The guide lives under the root `zoom`, so geometry must be kept in CSS
+  // pixels; `getBoundingClientRect()` returns zoom-scaled visual pixels.
   el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' })
   targetEl.value = el
-  targetRect.value = el.getBoundingClientRect()
+  targetRect.value = rectToCssPx(el.getBoundingClientRect(), zoom)
   await measureCard()
 }
 
@@ -455,6 +462,7 @@ defineExpose({ open, close })
   position: fixed;
   z-index: 1;
   pointer-events: auto;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 8px;

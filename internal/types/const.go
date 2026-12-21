@@ -18,6 +18,9 @@ const (
 	TenantInfoContextKey ContextKey = "TenantInfo"
 	// RequestIDContextKey is the context key for request ID
 	RequestIDContextKey ContextKey = "RequestID"
+	// ClientIPContextKey carries the inbound request's resolved client IP,
+	// used to attribute audit events pushed to the Orion platform.
+	ClientIPContextKey ContextKey = "ClientIP"
 	// LoggerContextKey is the context key for logger
 	LoggerContextKey ContextKey = "Logger"
 	// UserContextKey is the context key for user information
