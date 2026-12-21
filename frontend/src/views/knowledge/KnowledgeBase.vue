@@ -2512,7 +2512,6 @@ const handleKBEditorSuccess = (kbIdValue: string) => {
                   {{ kbInfo.name }}
                 </template>
               </button>
-              <t-icon name="chevron-right" class="breadcrumb-separator" />
               <div class="kb-view-tabs" role="tablist" :aria-label="$t('knowledgeEditor.wikiBrowser.viewTabs')">
                 <t-tooltip v-for="tab in kbViewTabs" :key="tab.key" :content="tab.tip" placement="bottom">
                   <button type="button" role="tab" class="kb-view-tab"

@@ -91,74 +91,22 @@
               size="14px" />
           </div>
           <!-- 全部：我的知识库 + 共享给我的知识库。
-               「已置顶」分组由顶部 header 接管。其余分段（我创建 / 本空间 ·
-               仅查看 / 共享给我）各自打自己的标题；原本的「其他」过渡标题
-               在 per-user 置顶模型下已无意义，删除以免和具体子段标题叠加。 -->
+               「已置顶」分组由顶部 header 接管；其余分段（我创建 / 共享 · 可编辑 /
+               共享 · 仅查看）按有效权限统一归类，相邻分组变化时渲染一个通用标题。 -->
           <template v-for="(kb, index) in filteredKnowledgeBases" :key="kb.id">
-            <!-- Lite 无需区分创建者；其他版本在第一张非置顶的我创建卡片前显示分组。 -->
-            <div v-if="!authStore.isLiteMode && kb.isMine
-              && isMyKb(kb as KB)
-              && !kb.is_pinned
-              && (index === 0
-                || (filteredKnowledgeBases[index - 1] as any).is_pinned)" class="kb-section-header" role="button"
-              tabindex="0" :aria-expanded="!isKbSectionCollapsed('mine')" @click="toggleKbSection('mine')"
-              @keydown.enter.prevent="toggleKbSection('mine')"
-              @keydown.space.prevent="toggleKbSection('mine')">
-              <t-icon name="user" size="14px" />
-              <span>{{ $t('knowledgeList.sections.mine') }}</span>
-              <span class="kb-section-count">{{ filteredKbSectionCounts.mine }}</span>
-              <t-icon class="kb-section-toggle" :name="isKbSectionCollapsed('mine') ? 'chevron-right' : 'chevron-down'"
-                size="14px" />
-            </div>
-            <!-- 本空间 · 仅查看：本空间里同事创建、对当前 contributor 不可编辑。
-                 当前卡片必须是非置顶（否则归在「已置顶」），且前一张要么
-                 不存在、要么是「共享给我」、要么是我创建、要么是置顶卡片
-                 （置顶→非置顶的过渡同样要打这个标题）。 -->
-            <div v-if="kb.isMine
-              && !isMyKb(kb as KB)
-              && !kb.is_pinned
-              && (index === 0
-                || !filteredKnowledgeBases[index - 1].isMine
-                || isMyKb(filteredKnowledgeBases[index - 1] as KB)
-                || (filteredKnowledgeBases[index - 1] as any).is_pinned)" class="kb-section-header" role="button"
-              tabindex="0" :aria-expanded="!isKbSectionCollapsed('tenantOthers')" @click="toggleKbSection('tenantOthers')"
-              @keydown.enter.prevent="toggleKbSection('tenantOthers')"
-              @keydown.space.prevent="toggleKbSection('tenantOthers')">
-              <t-icon :name="tenantSectionIconName" size="14px" />
-              <span>{{ $t(tenantSectionLabelKey) }}</span>
-              <span class="kb-section-count">{{ filteredKbSectionCounts.tenantOthers }}</span>
+            <div v-if="showKbSectionHeader(kb, index, filteredKnowledgeBases, kbSectionOf)"
+              class="kb-section-header" role="button" tabindex="0"
+              :aria-expanded="!isKbSectionCollapsed(kbSectionOf(kb))" @click="toggleKbSection(kbSectionOf(kb))"
+              @keydown.enter.prevent="toggleKbSection(kbSectionOf(kb))"
+              @keydown.space.prevent="toggleKbSection(kbSectionOf(kb))">
+              <t-icon v-if="kbSectionHeaderMeta(kbSectionOf(kb)).icon"
+                :name="kbSectionHeaderMeta(kbSectionOf(kb)).icon" size="14px" />
+              <t-icon v-if="kbSectionHeaderMeta(kbSectionOf(kb)).subIcon"
+                :name="kbSectionHeaderMeta(kbSectionOf(kb)).subIcon" size="12px" class="kb-section-subicon" />
+              <span>{{ $t(kbSectionHeaderMeta(kbSectionOf(kb)).labelKey) }}</span>
+              <span class="kb-section-count">{{ filteredKbSectionCounts[kbSectionOf(kb)] }}</span>
               <t-icon class="kb-section-toggle"
-                :name="isKbSectionCollapsed('tenantOthers') ? 'chevron-right' : 'chevron-down'" size="14px" />
-            </div>
-            <!-- 共享给我 · 可编辑：从「我的（含同事）」首次过渡到共享 + 可编辑 -->
-            <div v-if="!kb.isMine
-              && isSharedKbEditable((kb as any).permission)
-              && (index === 0 || filteredKnowledgeBases[index - 1].isMine)" class="kb-section-header" role="button"
-              tabindex="0" :aria-expanded="!isKbSectionCollapsed('sharedEditable')" @click="toggleKbSection('sharedEditable')"
-              @keydown.enter.prevent="toggleKbSection('sharedEditable')"
-              @keydown.space.prevent="toggleKbSection('sharedEditable')">
-              <t-icon name="usergroup-add" size="14px" />
-              <t-icon name="edit-1" size="12px" class="kb-section-subicon" />
-              <span>{{ $t('knowledgeList.sections.sharedEditable') }}</span>
-              <span class="kb-section-count">{{ filteredKbSectionCounts.sharedEditable }}</span>
-              <t-icon class="kb-section-toggle"
-                :name="isKbSectionCollapsed('sharedEditable') ? 'chevron-right' : 'chevron-down'" size="14px" />
-            </div>
-            <!-- 共享给我 · 仅查看：从「可编辑共享 / 我的」过渡到 viewer 共享 -->
-            <div v-if="!kb.isMine
-              && !isSharedKbEditable((kb as any).permission)
-              && (index === 0
-                || filteredKnowledgeBases[index - 1].isMine
-                || isSharedKbEditable((filteredKnowledgeBases[index - 1] as any).permission))"
-              class="kb-section-header" role="button" tabindex="0" :aria-expanded="!isKbSectionCollapsed('sharedReadonly')" @click="toggleKbSection('sharedReadonly')"
-              @keydown.enter.prevent="toggleKbSection('sharedReadonly')"
-              @keydown.space.prevent="toggleKbSection('sharedReadonly')">
-              <t-icon name="usergroup-add" size="14px" />
-              <t-icon name="browse" size="12px" class="kb-section-subicon" />
-              <span>{{ $t('knowledgeList.sections.sharedReadonly') }}</span>
-              <span class="kb-section-count">{{ filteredKbSectionCounts.sharedReadonly }}</span>
-              <t-icon class="kb-section-toggle"
-                :name="isKbSectionCollapsed('sharedReadonly') ? 'chevron-right' : 'chevron-down'" size="14px" />
+                :name="isKbSectionCollapsed(kbSectionOf(kb)) ? 'chevron-right' : 'chevron-down'" size="14px" />
             </div>
             <!-- 我的知识库卡片 -->
             <div v-if="kb.isMine" v-show="!isKbSectionCollapsed(kbSectionOf(kb))" class="kb-card" :class="{
@@ -258,8 +206,7 @@
                         <t-icon name="help-circle" size="14px" />
                       </div>
                     </t-tooltip>
-                    <t-tooltip v-if="kb.share_count && kb.share_count > 0"
-                      :content="$t('knowledgeList.sharedToMembers', { count: kb.share_count })" placement="top">
+                    <t-tooltip v-if="showKbShareBadge(kb)" :content="kbShareTooltip(kb)" placement="top">
                       <div class="feature-badge shared">
                         <t-icon name="share" size="14px" />
                       </div>
@@ -287,12 +234,35 @@
                 <span class="card-title" :title="kb.name">
                   <span class="card-title-text">{{ kb.name }}</span>
                 </span>
-                <t-tooltip :content="$t('knowledgeList.menu.viewDetails')" placement="top">
-                  <button type="button" class="shared-detail-trigger" @click.stop="openSharedDetailFromAll(kb)"
-                    :aria-label="$t('knowledgeList.menu.viewDetails')">
-                    <t-icon name="info-circle" size="16px" />
+                <t-popup :visible="openKbMenuId === kb.id" @visible-change="(visible: boolean) => setOpenKbMenu(kb.id, visible)"
+                  overlayClassName="card-more-popup" trigger="click" destroy-on-close placement="bottom-right">
+                  <button type="button" :aria-label="$t('common.expand')" class="more-wrap" @click.stop
+                    :class="{ 'active-more': openKbMenuId === kb.id }" :aria-expanded="openKbMenuId === kb.id" aria-haspopup="true">
+                    <t-icon name="ellipsis" size="16px" aria-hidden="true" />
                   </button>
-                </t-tooltip>
+                  <template #content>
+                    <div class="popup-menu" @click.stop>
+                      <div class="popup-menu-item" @click.stop="handleTogglePinById(kb.id)">
+                        <t-icon class="menu-icon" :name="kb.is_pinned ? 'pin-filled' : 'pin'" />
+                        <span>{{ kb.is_pinned ? $t('knowledgeList.pin.unpin') : $t('knowledgeList.pin.pin') }}</span>
+                      </div>
+                      <div v-if="canDuplicateKBCard(kb)" class="popup-menu-item" @click.stop="handleDuplicateById(kb.id)">
+                        <t-icon class="menu-icon" name="file-copy" />
+                        <span>{{ $t('knowledgeList.menu.duplicate') }}</span>
+                      </div>
+                      <template v-if="canManageKBCard(kb)">
+                        <div class="popup-menu-item" @click.stop="handleSettingsById(kb.id)">
+                          <t-icon class="menu-icon" name="setting" />
+                          <span>{{ $t('knowledgeBase.settings') }}</span>
+                        </div>
+                        <div class="popup-menu-item delete" @click.stop="handleDelete(kb)">
+                          <t-icon class="menu-icon" name="delete" />
+                          <span>{{ $t('common.delete') }}</span>
+                        </div>
+                      </template>
+                    </div>
+                  </template>
+                </t-popup>
               </div>
 
               <!-- 卡片内容 -->
@@ -339,13 +309,8 @@
                     </t-tooltip>
                   </div>
                 </div>
-                <div class="bottom-right">
-                  <t-tooltip :content="kb.org_name" placement="top">
-                    <div class="org-source">
-                      <t-icon name="usergroup" class="org-source-icon" size="14px" aria-hidden="true" />
-                      <span>{{ kb.org_name }}</span>
-                    </div>
-                  </t-tooltip>
+                <div v-if="!authStore.isLiteMode && showKbOriginBadge(kb)" class="bottom-right">
+                  <ResourceOriginBadge :variant="kbOriginVariant(kb)" :creator-name="kb.creator_name" />
                 </div>
               </div>
             </div>
@@ -364,37 +329,21 @@
             <t-icon class="kb-section-toggle" :name="isKbSectionCollapsed('pinned') ? 'chevron-right' : 'chevron-down'"
               size="14px" />
           </div>
-          <!-- 我的知识库。「已置顶」由顶部 header 接管；其余各分段各打各的
-               标题——见「全部」tab 同处注释。 -->
+          <!-- 我的知识库。「已置顶」由顶部 header 接管；其余分段按有效权限统一打分组标题。 -->
           <template v-for="(kb, index) in sortedMineKbs" :key="kb.id">
-            <!-- Lite 无需区分创建者；其他版本与「全部」视图保持一致。 -->
-            <div v-if="!authStore.isLiteMode && isMyKb(kb)
-              && !kb.is_pinned
-              && (index === 0 || sortedMineKbs[index - 1].is_pinned)" class="kb-section-header" role="button"
-              tabindex="0" :aria-expanded="!isKbSectionCollapsed('mine')" @click="toggleKbSection('mine')"
-              @keydown.enter.prevent="toggleKbSection('mine')"
-              @keydown.space.prevent="toggleKbSection('mine')">
-              <t-icon name="user" size="14px" />
-              <span>{{ $t('knowledgeList.sections.mine') }}</span>
-              <span class="kb-section-count">{{ mineKbSectionCounts.mine }}</span>
-              <t-icon class="kb-section-toggle" :name="isKbSectionCollapsed('mine') ? 'chevron-right' : 'chevron-down'"
-                size="14px" />
-            </div>
-            <!-- 本空间 · 仅查看：当前非置顶的同事 KB，且前一张要么不存在、
-                 要么是我创建、要么是置顶卡片（置顶→非置顶过渡）。 -->
-            <div v-if="!isMyKb(kb)
-              && !kb.is_pinned
-              && (index === 0
-                || isMyKb(sortedMineKbs[index - 1])
-                || sortedMineKbs[index - 1].is_pinned)" class="kb-section-header" role="button" tabindex="0"
-              :aria-expanded="!isKbSectionCollapsed('tenantOthers')" @click="toggleKbSection('tenantOthers')"
-              @keydown.enter.prevent="toggleKbSection('tenantOthers')"
-              @keydown.space.prevent="toggleKbSection('tenantOthers')">
-              <t-icon :name="tenantSectionIconName" size="14px" />
-              <span>{{ $t(tenantSectionLabelKey) }}</span>
-              <span class="kb-section-count">{{ mineKbSectionCounts.tenantOthers }}</span>
+            <div v-if="showKbSectionHeader(kb, index, sortedMineKbs, kbSectionOf)"
+              class="kb-section-header" role="button" tabindex="0"
+              :aria-expanded="!isKbSectionCollapsed(kbSectionOf(kb))" @click="toggleKbSection(kbSectionOf(kb))"
+              @keydown.enter.prevent="toggleKbSection(kbSectionOf(kb))"
+              @keydown.space.prevent="toggleKbSection(kbSectionOf(kb))">
+              <t-icon v-if="kbSectionHeaderMeta(kbSectionOf(kb)).icon"
+                :name="kbSectionHeaderMeta(kbSectionOf(kb)).icon" size="14px" />
+              <t-icon v-if="kbSectionHeaderMeta(kbSectionOf(kb)).subIcon"
+                :name="kbSectionHeaderMeta(kbSectionOf(kb)).subIcon" size="12px" class="kb-section-subicon" />
+              <span>{{ $t(kbSectionHeaderMeta(kbSectionOf(kb)).labelKey) }}</span>
+              <span class="kb-section-count">{{ mineKbSectionCounts[kbSectionOf(kb)] }}</span>
               <t-icon class="kb-section-toggle"
-                :name="isKbSectionCollapsed('tenantOthers') ? 'chevron-right' : 'chevron-down'" size="14px" />
+                :name="isKbSectionCollapsed(kbSectionOf(kb)) ? 'chevron-right' : 'chevron-down'" size="14px" />
             </div>
             <div v-show="!isKbSectionCollapsed(kbSectionOf(kb))" class="kb-card" :class="{
               'uninitialized': !isInitialized(kb),
@@ -491,8 +440,7 @@
                       </div>
                     </t-tooltip>
                     <!-- 共享状态图标 -->
-                    <t-tooltip v-if="(kb.share_count ?? 0) > 0"
-                      :content="$t('knowledgeList.sharedToMembers', { count: kb.share_count ?? 0 })" placement="top">
+                    <t-tooltip v-if="showKbShareBadge(kb)" :content="kbShareTooltip(kb)" placement="top">
                       <div class="feature-badge shared">
                         <t-icon name="share" size="14px" />
                       </div>
@@ -567,12 +515,38 @@
                 <span class="card-title" :title="shared.knowledge_base.name">
                   <span class="card-title-text">{{ shared.knowledge_base.name }}</span>
                 </span>
-                <t-tooltip v-if="!shared.is_mine" :content="$t('knowledgeList.menu.viewDetails')" placement="top">
-                  <button type="button" class="shared-detail-trigger" @click.stop="openSharedDetail(shared)"
-                    :aria-label="$t('knowledgeList.menu.viewDetails')">
-                    <t-icon name="info-circle" size="16px" />
+                <t-popup :visible="openKbMenuId === shared.knowledge_base.id"
+                  @visible-change="(visible: boolean) => setOpenKbMenu(shared.knowledge_base.id, visible)"
+                  overlayClassName="card-more-popup" trigger="click" destroy-on-close placement="bottom-right">
+                  <button type="button" :aria-label="$t('common.expand')" class="more-wrap" @click.stop
+                    :class="{ 'active-more': openKbMenuId === shared.knowledge_base.id }"
+                    :aria-expanded="openKbMenuId === shared.knowledge_base.id" aria-haspopup="true">
+                    <t-icon name="ellipsis" size="16px" aria-hidden="true" />
                   </button>
-                </t-tooltip>
+                  <template #content>
+                    <div class="popup-menu" @click.stop>
+                      <div class="popup-menu-item" @click.stop="handleTogglePinById(shared.knowledge_base.id)">
+                        <t-icon class="menu-icon" :name="shared.knowledge_base.is_pinned ? 'pin-filled' : 'pin'" />
+                        <span>{{ shared.knowledge_base.is_pinned ? $t('knowledgeList.pin.unpin') : $t('knowledgeList.pin.pin') }}</span>
+                      </div>
+                      <div v-if="canDuplicateKBCard(spaceSharedAsKb(shared))" class="popup-menu-item"
+                        @click.stop="handleDuplicateById(shared.knowledge_base.id)">
+                        <t-icon class="menu-icon" name="file-copy" />
+                        <span>{{ $t('knowledgeList.menu.duplicate') }}</span>
+                      </div>
+                      <template v-if="canManageKBCard(spaceSharedAsKb(shared))">
+                        <div class="popup-menu-item" @click.stop="handleSettingsById(shared.knowledge_base.id)">
+                          <t-icon class="menu-icon" name="setting" />
+                          <span>{{ $t('knowledgeBase.settings') }}</span>
+                        </div>
+                        <div class="popup-menu-item delete" @click.stop="handleDelete(spaceSharedAsKb(shared))">
+                          <t-icon class="menu-icon" name="delete" />
+                          <span>{{ $t('common.delete') }}</span>
+                        </div>
+                      </template>
+                    </div>
+                  </template>
+                </t-popup>
               </div>
 
               <!-- 卡片内容 -->
@@ -600,6 +574,9 @@
                       <KbWikiBadge />
                     </div>
                   </div>
+                </div>
+                <div v-if="!authStore.isLiteMode && showSpaceKbOriginBadge(shared)" class="bottom-right">
+                  <ResourceOriginBadge variant="creator" :creator-name="shared.knowledge_base.creator_name" />
                 </div>
               </div>
             </div>
@@ -650,74 +627,6 @@
       :kb-id="uiStore.currentKBId || undefined" :initial-type="uiStore.kbEditorType"
       @update:visible="(val) => val ? null : uiStore.closeKBEditor()" @success="handleKBEditorSuccess" />
 
-    <!-- 右侧：共享知识库详情面板 -->
-    <Teleport to="body">
-      <Transition name="shared-detail-drawer">
-        <div v-if="sharedDetailPanelVisible && currentSharedKbForDetail" class="shared-detail-drawer-overlay"
-          @click.self="closeSharedDetailPanel">
-          <div class="shared-detail-drawer">
-            <div class="shared-detail-drawer-header">
-              <h3 class="shared-detail-drawer-title">{{ $t('knowledgeList.detail.title') }}</h3>
-              <button type="button" class="shared-detail-drawer-close" @click="closeSharedDetailPanel"
-                :aria-label="$t('general.close')">
-                <t-icon name="close" size="20px" />
-              </button>
-            </div>
-            <div class="shared-detail-drawer-body">
-              <div class="shared-detail-row">
-                <span class="shared-detail-label">{{ $t('knowledgeBase.name') }}</span>
-                <span class="shared-detail-value">{{ currentSharedKbForDetail.knowledge_base.name }}</span>
-              </div>
-              <div class="shared-detail-row">
-                <span class="shared-detail-label">{{ $t('knowledgeList.detail.sourceType') }}</span>
-                <span class="shared-detail-value shared-detail-source-type">
-                  {{ currentSharedKbForDetail.source_from_agent ? $t('knowledgeList.detail.sourceTypeAgent') :
-                    $t('knowledgeList.detail.sourceTypeKbShare') }}
-                </span>
-              </div>
-              <div class="shared-detail-row">
-                <span class="shared-detail-label">{{ currentSharedKbForDetail.source_from_agent ?
-                  $t('knowledgeList.detail.sourceFromAgent') : $t('knowledgeList.detail.sourceOrg') }}</span>
-                <span class="shared-detail-value shared-detail-org">
-                  <img src="@/assets/img/organization-green.svg" class="shared-detail-org-icon" alt=""
-                    aria-hidden="true" />
-                  {{ currentSharedKbForDetail.source_from_agent ? currentSharedKbForDetail.source_from_agent.agent_name
-                    :
-                    currentSharedKbForDetail.org_name }}
-                </span>
-              </div>
-              <div v-if="currentSharedKbForDetail.source_from_agent" class="shared-detail-row">
-                <span class="shared-detail-label">{{ $t('knowledgeList.detail.agentKbStrategy') }}</span>
-                <span class="shared-detail-value">
-                  {{ agentKbStrategyText(currentSharedKbForDetail.source_from_agent?.kb_selection_mode ?? '') }}
-                </span>
-              </div>
-              <div class="shared-detail-row">
-                <span class="shared-detail-label">{{ $t('knowledgeList.detail.sharedAt') }}</span>
-                <span class="shared-detail-value">{{ formatStringDate(new Date(currentSharedKbForDetail.shared_at))
-                }}</span>
-              </div>
-              <div class="shared-detail-row">
-                <span class="shared-detail-label">{{ $t('knowledgeList.detail.myPermission') }}</span>
-                <t-tag size="small"
-                  :theme="currentSharedKbForDetail.permission === 'admin' ? 'primary' : currentSharedKbForDetail.permission === 'editor' ? 'warning' : 'default'">
-                  {{ $t(`organization.role.${currentSharedKbForDetail.permission}`) }}
-                </t-tag>
-              </div>
-            </div>
-            <div class="shared-detail-drawer-footer">
-              <t-button theme="default" variant="outline" @click="closeSharedDetailPanel">{{ $t('common.close')
-              }}</t-button>
-              <t-button theme="primary" class="go-to-kb-btn" @click="goToSharedKbFromPanel">
-                <t-icon name="browse" />
-                {{ $t('knowledgeList.detail.goToKb') }}
-              </t-button>
-            </div>
-          </div>
-        </div>
-      </Transition>
-    </Teleport>
-
     <ContextualGuide tour="kbList" :when="showKbListContextualGuide" />
   </div>
 </template>
@@ -736,8 +645,9 @@ import { formatStringDate } from '@/utils/index'
 import { useUIStore } from '@/stores/ui'
 import { useAuthStore } from '@/stores/auth'
 import { useOrganizationStore } from '@/stores/organization'
-import { listOrganizationSharedKnowledgeBases, type SharedKnowledgeBase, type OrganizationSharedKnowledgeBaseItem, type SourceFromAgentInfo } from '@/api/organization'
-import { mergeAllScopeKnowledgeBases, type OwnedKnowledgeBase, type SharedKnowledgeBaseLike } from './kbListMerge'
+import { listOrganizationSharedKnowledgeBases, type SharedKnowledgeBase, type OrganizationSharedKnowledgeBaseItem } from '@/api/organization'
+import { getAuthConfig } from '@/api/auth'
+import { mergeAllScopeKnowledgeBases, resolveKbListSection, type OwnedKnowledgeBase, type SharedKnowledgeBaseLike } from './kbListMerge'
 import KnowledgeBaseEditorModal from './KnowledgeBaseEditorModal.vue'
 import KbWikiBadge from './components/KbWikiBadge.vue'
 import KbTypeAvatar from './components/KbTypeAvatar.vue'
@@ -871,13 +781,13 @@ const spaceSelectionOrgId = computed(() => {
 const spaceKbsList = ref<OrganizationSharedKnowledgeBaseItem[]>([])
 const spaceKbsLoading = ref(false)
 
-// 「工作空间」固定保持“置顶 → 我创建 → 同事创建”，用户选择只影响组内顺序。
+// 「工作空间」固定保持“置顶 → 我创建 → 共享可编辑 → 共享仅查看”，用户选择只影响组内顺序。
 const unsearchedSortedMineKbs = computed<KB[]>(() => {
   return sortResourcesWithinGroups(
     kbs.value,
     selectedResourceSort.value,
-    kb => kb.is_pinned ? 'pinned' : isMyKb(kb) ? 'mine' : 'tenantOthers',
-    ['pinned', 'mine', 'tenantOthers'],
+    kbSectionOf,
+    ['pinned', 'mine', 'sharedEditable', 'sharedReadonly'],
     flatKnowledgeBaseSortAccessors,
   )
 })
@@ -1005,28 +915,10 @@ function isSharedKbEditable(perm: string | undefined): boolean {
   return !!perm && EDITABLE_PERMS.has(perm)
 }
 
-// 同空间、非当前用户创建的 KB 分组标题。
-// contributor / viewer 在本空间里对这些 KB 没有写权限，所以打"仅查看"；
-// admin / owner 反而对整个空间都有编辑权限，"仅查看"会反复误导他们以为
-// 自己改不了——这一段实际上是"工作空间里其他成员创建的 KB"，按所有权
-// 而非权限来标注更准确。
-const tenantSectionLabelKey = computed(() =>
-  authStore.hasRole('admin')
-    ? 'knowledgeList.sections.tenantOthers'
-    : 'knowledgeList.sections.tenantReadonly'
-)
-
-// 图标和上面的文案对齐：admin/owner 看到的是"本空间 · 其他成员"，按所有权
-// 划分，配 usergroup（多人）更贴；contributor/viewer 看到的是"仅查看"，
-// 维持 browse（眼睛）传达"只能看不能改"的语义。
-const tenantSectionIconName = computed(() =>
-  authStore.hasRole('admin') ? 'usergroup' : 'browse'
-)
-
 // 分组折叠：ephemeral，只在当前会话里生效，不落 localStorage/服务器。
 // 之所以走"折叠集合"而不是"展开集合"，是因为默认全展开——空 Set
 // 即表示初始的全展开状态，避免每次新加分段还得回头维护默认值。
-type KbSectionKey = 'pinned' | 'mine' | 'tenantOthers' | 'sharedByMe' | 'sharedEditable' | 'sharedReadonly'
+type KbSectionKey = 'pinned' | 'mine' | 'sharedByMe' | 'sharedEditable' | 'sharedReadonly'
 const collapsedKbSections = ref<Set<KbSectionKey>>(new Set())
 const isKbSectionCollapsed = (key: KbSectionKey) => {
   // Lite 隐藏了「我创建的」折叠入口，对应卡片始终展开。
@@ -1051,11 +943,46 @@ const toggleKbSection = (key: KbSectionKey) => {
 //   2. sortedMineKbs 的元素就是原始 KB，无 isMine、也无 permission 字段。
 // 跨空间共享条目一定带 `permission`，本空间条目永远没有，所以"无 permission"
 // 是本空间的安全标识。综合：先看 isMine，再回退到 permission 是否存在。
-const kbSectionOf = (kb: any): KbSectionKey => {
-  if (kb?.is_pinned) return 'pinned'
-  const isOwnTenant = kb?.isMine === true || (kb?.isMine !== false && kb?.permission == null)
-  if (isOwnTenant) return isMyKb(kb) ? 'mine' : 'tenantOthers'
-  return isSharedKbEditable(kb?.permission) ? 'sharedEditable' : 'sharedReadonly'
+// 同空间条目（public / 逐人授权 / admin 可见）与跨空间共享统一按有效权限
+// 归入 sharedEditable / sharedReadonly，不再按数据来源拆成两组。
+const kbSectionOf = (kb: any): KbSectionKey => resolveKbListSection({
+  isPinned: kb?.is_pinned,
+  isOwn: kb?.isMine === true || (kb?.isMine !== false && kb?.permission == null),
+  isCreatedByMe: isMyKb(kb),
+  permission: kb?.permission,
+  myPermission: kb?.my_permission,
+  isAdmin: authStore.hasRole('admin'),
+})
+
+// 通用分组头元信息：所有共享来源统一使用同一套图标/文案。
+const KB_SECTION_HEADER_META: Record<
+  Exclude<KbSectionKey, 'pinned'>,
+  { labelKey: string; icon?: string; subIcon?: string }
+> = {
+  mine: { labelKey: 'knowledgeList.sections.mine', icon: 'user' },
+  sharedByMe: { labelKey: 'knowledgeList.sections.sharedByMe', icon: 'share' },
+  sharedEditable: { labelKey: 'knowledgeList.sections.sharedEditable', subIcon: 'edit-1' },
+  sharedReadonly: { labelKey: 'knowledgeList.sections.sharedReadonly', subIcon: 'browse' },
+}
+function kbSectionHeaderMeta(section: KbSectionKey) {
+  if (section === 'pinned') {
+    return { labelKey: 'knowledgeList.sections.pinned', icon: 'pin-filled' }
+  }
+  return KB_SECTION_HEADER_META[section]
+}
+
+// 列表已按分组排序，相邻分组变化时只渲染一个分组头。
+function showKbSectionHeader(
+  kb: any,
+  index: number,
+  list: any[],
+  sectionOf: (item: any) => KbSectionKey,
+): boolean {
+  const section = sectionOf(kb)
+  if (section === 'pinned') return false
+  if (authStore.isLiteMode && section === 'mine') return false
+  if (index === 0) return true
+  return sectionOf(list[index - 1]) !== section
 }
 
 // 空间筛选视图（sortedSpaceKbsList）的条目结构与上面不同：is_mine 直接标识
@@ -1069,7 +996,7 @@ const isSpaceKbCollapsed = (shared: any): boolean => isKbSectionCollapsed(spaceK
 // 每个分组里实际有多少张卡片——直接把分组判定函数复用一遍。组标题上展示
 // "(N)" 让用户一眼知道折叠后会藏掉多少，也方便核对筛选结果。
 const emptyKbCounts = (): Record<KbSectionKey, number> => ({
-  pinned: 0, mine: 0, tenantOthers: 0, sharedByMe: 0, sharedEditable: 0, sharedReadonly: 0,
+  pinned: 0, mine: 0, sharedByMe: 0, sharedEditable: 0, sharedReadonly: 0,
 })
 const filteredKbSectionCounts = computed<Record<KbSectionKey, number>>(() => {
   const c = emptyKbCounts()
@@ -1094,7 +1021,7 @@ const unsearchedFilteredKnowledgeBases = computed(() => {
       favoritesList.value,
       selectedResourceSort.value,
       kbSectionOf,
-      ['pinned', 'mine', 'tenantOthers', 'sharedEditable', 'sharedReadonly'],
+      ['pinned', 'mine', 'sharedEditable', 'sharedReadonly'],
       flatKnowledgeBaseSortAccessors,
     )
   }
@@ -1103,7 +1030,7 @@ const unsearchedFilteredKnowledgeBases = computed(() => {
       recentsList.value,
       selectedResourceSort.value,
       kbSectionOf,
-      ['pinned', 'mine', 'tenantOthers', 'sharedEditable', 'sharedReadonly'],
+      ['pinned', 'mine', 'sharedEditable', 'sharedReadonly'],
       flatKnowledgeBaseSortAccessors,
     )
   }
@@ -1138,7 +1065,7 @@ const unsearchedFilteredKnowledgeBases = computed(() => {
     merged,
     selectedResourceSort.value,
     kbSectionOf,
-    ['pinned', 'mine', 'tenantOthers', 'sharedEditable', 'sharedReadonly'],
+    ['pinned', 'mine', 'sharedEditable', 'sharedReadonly'],
     flatKnowledgeBaseSortAccessors,
   )
 })
@@ -1182,6 +1109,20 @@ const fetchList = (force = false) => {
   })
 }
 
+const fetchSpaceKbs = (val: string) => {
+  spaceKbsLoading.value = true
+  return listOrganizationSharedKnowledgeBases(val).then((res) => {
+    if (res.success && res.data) {
+      spaceKbsList.value = res.data
+      spaceCountByOrg.value = { ...spaceCountByOrg.value, [val]: res.data.length }
+    } else {
+      spaceKbsList.value = []
+    }
+  }).finally(() => {
+    spaceKbsLoading.value = false
+  })
+}
+
 // 选中空间时请求该空间内全部知识库（含我共享的）
 watch(spaceSelection, (val) => {
   // Stale URL guard: an older "协作" view used scope=shared; that view
@@ -1202,17 +1143,7 @@ watch(spaceSelection, (val) => {
     spaceKbsList.value = []
     return
   }
-  spaceKbsLoading.value = true
-  listOrganizationSharedKnowledgeBases(val).then((res) => {
-    if (res.success && res.data) {
-      spaceKbsList.value = res.data
-      spaceCountByOrg.value = { ...spaceCountByOrg.value, [val]: res.data.length }
-    } else {
-      spaceKbsList.value = []
-    }
-  }).finally(() => {
-    spaceKbsLoading.value = false
-  })
+  void fetchSpaceKbs(val)
 }, { immediate: true })
 
 // Refetch when the creator filter flips. We re-pull the whole list rather
@@ -1235,6 +1166,7 @@ useAssistantDataChange((changes) => {
 onUnmounted(() => clearTimeout(settleTimer))
 
 onMounted(() => {
+  loadKbGrantPolicy()
   fetchList().then(() => {
     // 检查路由参数中是否有需要高亮的知识库ID
     const highlightKbId = route.query.highlightKbId as string
@@ -1331,6 +1263,27 @@ function isMyKb(kb: { creator_id?: string }): boolean {
   return !!(kb.creator_id && userId && kb.creator_id === userId)
 }
 
+// 租户级知识库授权策略：public 时无授权成员的 KB 默认所有人可见。
+const kbGrantPolicy = ref<'strict' | 'public'>('public')
+function loadKbGrantPolicy() {
+  getAuthConfig().then((cfg) => {
+    kbGrantPolicy.value = cfg.kb_grant_policy === 'strict' ? 'strict' : 'public'
+  }).catch(() => {})
+}
+
+// 分享图标：有授权成员 → 已分享给 N 位成员；无授权成员且默认所有人可见 →
+// 完全公开（仅自己创建的卡片展示默认公开态）。
+function showKbShareBadge(kb: any): boolean {
+  if ((kb?.share_count ?? 0) > 0) return true
+  return isMyKb(kb) && kbGrantPolicy.value === 'public'
+}
+function kbShareTooltip(kb: any): string {
+  const count = kb?.share_count ?? 0
+  return count > 0
+    ? t('knowledgeList.sharedToMembers', { count })
+    : t('knowledgeList.publicToAll')
+}
+
 // kbOriginVariant 决定卡片右下角徽章的展示形态：
 //   - 我自己创建的：mine（绿色 "我创建"）
 //   - 同空间他人创建的：creator 变体——只显示创建者名字。用户始终在
@@ -1349,6 +1302,16 @@ function showKbOriginBadge(kb: { creator_id?: string; creator_name?: string }): 
     creatorName: kb.creator_name,
     showSectionHeaders: true,
   })
+}
+
+// 空间视角共享卡片：只读/可编辑的共享条目统一展示知识库所有者（创建者），
+// 我自己共享出去的归在「我共享的」分组，不重复挂徽章。
+function showSpaceKbOriginBadge(shared: {
+  is_mine?: boolean
+  knowledge_base?: { creator_name?: string }
+}): boolean {
+  if (shared.is_mine) return false
+  return Boolean(shared.knowledge_base?.creator_name?.trim())
 }
 
 // 通过 ID 处理设置（用于全部 Tab 下的知识库）
@@ -1387,7 +1350,10 @@ const handleTogglePinById = async (id: string) => {
       MessagePlugin.success(
         res.data.is_pinned ? t('knowledgeList.pin.pinSuccess') : t('knowledgeList.pin.unpinSuccess')
       )
-      fetchList(true)
+      await fetchList(true)
+      if (spaceSelectionOrgId.value) {
+        await fetchSpaceKbs(spaceSelection.value)
+      }
     }
   } catch {
     MessagePlugin.error(t('knowledgeList.pin.failed'))
@@ -1434,44 +1400,13 @@ const handleSharedKbClickFromAll = (kb: any) => {
   router.push(`/platform/knowledge-bases/${kb.id}`)
 }
 
-// 右侧详情面板：共享知识库详情（含直接共享与来自智能体的）
-type SharedKbDetailItem = SharedKnowledgeBase & { is_mine?: boolean; source_from_agent?: SourceFromAgentInfo }
-const sharedDetailPanelVisible = ref(false)
-const currentSharedKbForDetail = ref<SharedKbDetailItem | null>(null)
-
-const closeSharedDetailPanel = () => {
-  sharedDetailPanelVisible.value = false
-  currentSharedKbForDetail.value = null
-}
-
-// 打开右侧详情面板（全部 Tab 共享卡片）
-const openSharedDetailFromAll = (kb: any) => {
-  const sharedKb = sharedKbs.value.find(s => s.knowledge_base.id === kb.id)
-  if (sharedKb) {
-    currentSharedKbForDetail.value = sharedKb
-    sharedDetailPanelVisible.value = true
-  }
-}
-
-// 打开右侧详情面板（空间 Tab：直接共享或来自智能体）
-const openSharedDetail = (sharedKb: SharedKbDetailItem) => {
-  currentSharedKbForDetail.value = sharedKb
-  sharedDetailPanelVisible.value = true
-}
-
-// 智能体对知识库的策略文案（用于抽屉「来源方式」为智能体时）
-const agentKbStrategyText = (mode: string) => {
-  if (mode === 'all') return t('knowledgeList.detail.agentKbStrategyAll')
-  if (mode === 'selected') return t('knowledgeList.detail.agentKbStrategySelected')
-  return t('knowledgeList.detail.agentKbStrategyNone')
-}
-
-// 从右侧面板进入知识库
-const goToSharedKbFromPanel = () => {
-  if (currentSharedKbForDetail.value) {
-    router.push(`/platform/knowledge-bases/${currentSharedKbForDetail.value.knowledge_base.id}`)
-    closeSharedDetailPanel()
-  }
+// 空间视图共享卡片 → 带权限/归属语义的卡片对象，复用与「全部」卡片一致的菜单判定。
+function spaceSharedAsKb(shared: OrganizationSharedKnowledgeBaseItem): KB {
+  return {
+    ...shared.knowledge_base,
+    permission: shared.permission,
+    isMine: shared.is_mine,
+  } as unknown as KB
 }
 
 const handleDelete = (kb: KB) => {
@@ -1859,10 +1794,10 @@ watch(keyword, () => { collapsedKbSections.value = new Set() })
 
   // Keep the favorite state anchored to the outer edge even when other actions are hidden.
   &:has(.kb-favorite-star) {
-    .more-wrap, .shared-detail-trigger { right: 38px; }
+    .more-wrap { right: 38px; }
   }
 
-  .kb-favorite-star:not(.is-favorited), .more-wrap, .shared-detail-trigger {
+  .kb-favorite-star:not(.is-favorited), .more-wrap {
     opacity: 0;
     pointer-events: none;
     transition: opacity var(--app-motion-fast), background var(--app-motion-fast);
@@ -1870,7 +1805,7 @@ watch(keyword, () => { collapsedKbSections.value = new Set() })
 
   // Mouse clicks retain focus, but only keyboard focus should keep actions visible.
   &:hover, &:focus-visible, &:has(:focus-visible) {
-    .kb-favorite-star, .more-wrap, .shared-detail-trigger {
+    .kb-favorite-star, .more-wrap {
       opacity: 1;
       pointer-events: auto;
     }
@@ -1882,7 +1817,7 @@ watch(keyword, () => { collapsedKbSections.value = new Set() })
   }
 
   @media (hover: none) {
-    .kb-favorite-star, .more-wrap, .shared-detail-trigger {
+    .kb-favorite-star, .more-wrap {
       opacity: 1;
       pointer-events: auto;
     }
@@ -1890,7 +1825,7 @@ watch(keyword, () => { collapsedKbSections.value = new Set() })
 
   @media (prefers-reduced-motion: reduce) {
     :deep(.kb-type-avatar) { transition: none; }
-    .kb-favorite-star, .more-wrap, .shared-detail-trigger { transition: none; }
+    .kb-favorite-star, .more-wrap { transition: none; }
   }
 }
 
@@ -1982,174 +1917,5 @@ watch(keyword, () => { collapsedKbSections.value = new Set() })
 }
 
 .resource-list-header();
-
-</style>
-
-<style lang="less">
-/* 下拉菜单样式已统一至 @/assets/dropdown-menu.less */
-
-// 共享知识库卡片：详情触发（替代三点，用「查看详情」链接样式）
-.shared-detail-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
-  border: none;
-  border-radius: var(--app-radius-sm);
-  background: transparent;
-  color: var(--td-brand-color);
-  font-size: var(--app-text-md);
-  font-family: var(--app-font-family);
-  cursor: pointer;
-  transition: background var(--app-motion-base) ease, color var(--app-motion-base) ease;
-
-  .t-icon {
-    flex-shrink: 0;
-  }
-
-  &:hover {
-    background: color-mix(in srgb, var(--td-brand-color) 8%, transparent);
-    color: var(--td-brand-color);
-  }
-}
-
-// 右侧滑出：共享知识库详情面板
-.shared-detail-drawer-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.4);
-  z-index: 1000;
-  display: flex;
-  justify-content: flex-end;
-}
-
-.shared-detail-drawer {
-  width: 360px;
-  max-width: 90vw;
-  height: 100%;
-  background: var(--td-bg-color-container);
-  box-shadow: -4px 0 24px rgba(0, 0, 0, 0.12);
-  display: flex;
-  flex-direction: column;
-  font-family: var(--app-font-family);
-}
-
-.shared-detail-drawer-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 20px 24px;
-  border-bottom: 1px solid var(--td-component-stroke);
-  flex-shrink: 0;
-}
-
-.shared-detail-drawer-title {
-  margin: 0;
-  font-size: var(--app-text-2xl);
-  font-weight: 600;
-  color: var(--td-text-color-primary);
-}
-
-.shared-detail-drawer-close {
-  width: 32px;
-  height: 32px;
-  border: none;
-  border-radius: var(--app-radius-sm);
-  background: var(--td-bg-color-secondarycontainer);
-  color: var(--td-text-color-secondary);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background var(--app-motion-base) ease, color var(--app-motion-base) ease;
-
-  &:hover {
-    background: var(--td-bg-color-secondarycontainer);
-    color: var(--td-text-color-primary);
-  }
-}
-
-.shared-detail-drawer-body {
-  flex: 1;
-  overflow-y: auto;
-  padding: 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.shared-detail-drawer-body .shared-detail-row {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.shared-detail-drawer-body .shared-detail-label {
-  font-size: var(--app-text-sm);
-  color: var(--td-text-color-secondary);
-  line-height: 1.4;
-}
-
-.shared-detail-drawer-body .shared-detail-value {
-  font-size: var(--app-text-base);
-  color: var(--td-text-color-primary);
-  line-height: 1.5;
-  word-break: break-word;
-
-  &.shared-detail-source-type {
-    font-weight: 500;
-    color: var(--td-text-color-primary);
-  }
-
-  &.shared-detail-org {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-}
-
-.shared-detail-drawer-body .shared-detail-org-icon {
-  width: 14px;
-  height: 14px;
-  flex-shrink: 0;
-}
-
-.shared-detail-drawer-footer {
-  padding: 16px 24px;
-  border-top: 1px solid var(--td-component-stroke);
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-  flex-shrink: 0;
-  background: var(--td-bg-color-container);
-
-  .go-to-kb-btn .t-button__text {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-  }
-}
-
-// 右侧滑入动画
-.shared-detail-drawer-enter-active,
-.shared-detail-drawer-leave-active {
-  transition: opacity 0.25s ease;
-
-  .shared-detail-drawer {
-    transition: transform 0.25s ease;
-  }
-}
-
-.shared-detail-drawer-enter-from,
-.shared-detail-drawer-leave-to {
-  opacity: 0;
-
-  .shared-detail-drawer {
-    transform: translateX(100%);
-  }
-}
 
 </style>

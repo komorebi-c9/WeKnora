@@ -70,10 +70,11 @@ func RequireRole(min types.TenantRole, cfg *config.Config) gin.HandlerFunc {
 	warnOnNilConfig(cfg)
 	return func(c *gin.Context) {
 		ctx := c.Request.Context()
-		// API-key principals are authorized solely by the APIKeyGate
-		// (role + KB scope + default-deny). The JWT role ladder does not
-		// apply to a machine principal, so short-circuit here.
-		if _, ok := types.TenantAPIKeyScopeFromContext(ctx); ok {
+		// API-key principals (and route-admitted NS-SK principals) are
+		// authorized solely by the APIKeyGate (role + KB scope + default-deny).
+		// The JWT role ladder does not apply to a machine principal, so
+		// short-circuit here.
+		if isAPIKeyRoutePrincipal(ctx) {
 			c.Next()
 			return
 		}
@@ -152,9 +153,11 @@ func RequireSystemAdmin(cfg *config.Config) gin.HandlerFunc {
 		ctx := c.Request.Context()
 		// The API-key gate runs before this guard and default-denies undeclared
 		// routes. Only platform keys that passed an explicit platform capability
-		// policy may reuse the system-admin handlers below.
-		if scope, ok := types.TenantAPIKeyScopeFromContext(ctx); ok {
-			if scope.IsPlatform() {
+		// policy may reuse the system-admin handlers below. Tenant API keys and
+		// route-admitted NS-SK principals are denied here (they are never
+		// platform).
+		if isAPIKeyRoutePrincipal(ctx) {
+			if scope, ok := types.TenantAPIKeyScopeFromContext(ctx); ok && scope.IsPlatform() {
 				c.Next()
 				return
 			}
@@ -267,7 +270,7 @@ func RequireKBOwnerOrRole(
 	return func(c *gin.Context) {
 		ctx := c.Request.Context()
 		caller := types.CallerFromContext(ctx)
-		_, apiKey := types.TenantAPIKeyScopeFromContext(ctx)
+		apiKey := isAPIKeyRoutePrincipal(ctx)
 		if grants != nil && rbacEnforcementEnabled(cfg) && !apiKey &&
 			!caller.Role.HasPermission(types.TenantRoleAdmin) && caller.UserID != "" {
 			kbID, err := resolveKBID(c)
@@ -315,7 +318,7 @@ func EvaluateOwnershipOrRole(
 
 func ownershipRequestFromContext(ctx context.Context, cfg *config.Config) access.OwnershipRequest {
 	caller := types.CallerFromContext(ctx)
-	_, apiKey := types.TenantAPIKeyScopeFromContext(ctx)
+	apiKey := isAPIKeyRoutePrincipal(ctx)
 	return access.OwnershipRequest{
 		UserID:               caller.UserID,
 		Role:                 caller.Role,

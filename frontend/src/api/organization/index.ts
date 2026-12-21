@@ -87,6 +87,9 @@ export interface SharedKnowledgeBase {
     name: string
     description: string
     type: string
+    creator_id?: string
+    creator_name?: string
+    is_pinned?: boolean
     knowledge_count?: number
     chunk_count?: number
     created_at?: string

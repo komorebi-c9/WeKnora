@@ -1034,6 +1034,7 @@ export default {
     subtitle: '지식베이스를 관리하고 구성합니다. 문서형과 Q&A형 지식베이스를 지원합니다',
     sharedToOrgs: '{count} 스페이스에 공유됨',
     sharedToMembers: '{count}명의 멤버에게 공유됨',
+    publicToAll: '전체 공개',
     uninitializedBanner: '일부 지식베이스가 아직 초기화되지 않았습니다. 지식 문서를 추가하려면 먼저 설정에서 모델 정보를 구성해야 합니다',
     features: {
       knowledgeGraph: '지식 그래프 활성화됨',
@@ -1065,11 +1066,11 @@ export default {
     sections: {
       pinned: '고정됨',
       mine: '내가 만듦',
-      tenantOthers: '공유 공간 · 다른 멤버',
-      tenantReadonly: '워크스페이스 · 읽기 전용',
+      tenantOthers: '공유 · 편집 가능',
+      tenantReadonly: '공유 · 읽기 전용',
       sharedByMe: '내가 공유한',
-      sharedEditable: '공유받음 · 편집 가능',
-      sharedReadonly: '공유받음 · 읽기 전용'
+      sharedEditable: '공유 · 편집 가능',
+      sharedReadonly: '공유 · 읽기 전용'
     },
     pin: {
       pin: '상단 고정',

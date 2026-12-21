@@ -65,6 +65,38 @@ export function isSharedKbEditable(perm: string | undefined): boolean {
   return !!perm && EDITABLE_PERMS.has(perm);
 }
 
+export type KbListSectionKey = 'pinned' | 'mine' | 'sharedEditable' | 'sharedReadonly';
+
+/**
+ * Resolve which visible section a KB card belongs to.
+ *
+ * Own-tenant rows (public visibility, per-user grants, admin-visible) and
+ * cross-space shares are classified by effective permission rather than by
+ * data source, so all read-only shares land in `sharedReadonly` and all
+ * writable shares land in `sharedEditable`.
+ */
+export function resolveKbListSection(opts: {
+  isPinned?: boolean;
+  /** True when the row lives in the caller's own tenant list. */
+  isOwn: boolean;
+  isCreatedByMe: boolean;
+  /** Share-level permission on merged/cross-space shared rows. */
+  permission?: string;
+  /** Effective per-user permission on own-tenant rows (`my_permission`). */
+  myPermission?: string;
+  /** Fallback for legacy own-tenant rows without `my_permission`. */
+  isAdmin?: boolean;
+}): KbListSectionKey {
+  if (opts.isPinned) return 'pinned';
+  if (opts.isOwn) {
+    if (opts.isCreatedByMe) return 'mine';
+    const perm = opts.myPermission?.trim();
+    if (perm) return isSharedKbEditable(perm) ? 'sharedEditable' : 'sharedReadonly';
+    return opts.isAdmin ? 'sharedEditable' : 'sharedReadonly';
+  }
+  return isSharedKbEditable(opts.permission) ? 'sharedEditable' : 'sharedReadonly';
+}
+
 // Higher rank = more privileged. Unknown permissions rank lowest so they
 // never shadow a real grant when collapsing duplicate shares.
 const PERMISSION_RANK: Record<string, number> = { admin: 3, owner: 3, editor: 2, viewer: 1 };

@@ -716,6 +716,25 @@ func TestSharedKnowledgeBaseDiscoveryAdmitsRetrieveCapability(t *testing.T) {
 	}
 }
 
+// The KB activity feed stays owner/admin-only for humans but must be reachable
+// through full-access workspace credentials (full-access API keys and NS-SK
+// route admission). Scoped keys keep no audit capability.
+func TestKnowledgeBaseActivityRouteRequiresFullAccess(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	g := &rbacGuards{}
+	v1 := gin.New().Group("/api/v1")
+
+	RegisterKnowledgeBaseActivityRoutes(v1, &handler.AuditLogHandler{}, g)
+
+	policy := mustLookupAPIKeyPolicy(t, g, http.MethodGet, "/api/v1/knowledge-bases/:id/activity")
+	if !policy.RequireFullAccess {
+		t.Fatal("policy should require full access")
+	}
+	if len(policy.Capabilities) > 0 {
+		t.Fatalf("policy capabilities = %#v, want none", policy.Capabilities)
+	}
+}
+
 func mustLookupAPIKeyPolicy(
 	t *testing.T,
 	g *rbacGuards,

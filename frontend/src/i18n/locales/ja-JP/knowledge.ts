@@ -725,6 +725,7 @@ export default {
     subtitle: 'ナレッジベースを管理・整理します。ドキュメント型とFAQ型のナレッジベースに対応しています',
     sharedToOrgs: '{count}件の共有スペースに共有中',
     sharedToMembers: '{count}人のメンバーに共有中',
+    publicToAll: '全員に公開',
     uninitializedBanner: '一部のナレッジベースが初期化されていません。ドキュメントを追加する前に、設定でモデル情報を設定してください。',
     empty: {
       title: 'ナレッジベースがまだありません',
@@ -755,11 +756,11 @@ export default {
     sections: {
       pinned: '固定済み',
       mine: '自分が作成',
-      tenantOthers: '共有スペース・他のメンバー',
-      tenantReadonly: 'ワークスペース・閲覧のみ',
+      tenantOthers: '共有・編集可能',
+      tenantReadonly: '共有・閲覧のみ',
       sharedByMe: '自分が共有',
-      sharedEditable: '自分に共有・編集可能',
-      sharedReadonly: '自分に共有・閲覧のみ'
+      sharedEditable: '共有・編集可能',
+      sharedReadonly: '共有・閲覧のみ'
     },
     messages: {
       deleted: 'ナレッジベースを削除しました',

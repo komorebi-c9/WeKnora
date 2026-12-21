@@ -245,10 +245,11 @@ func hasExplicitOrionHeader(c *gin.Context) bool {
 }
 
 // authenticateOrionSKRequest resolves the caller's NS-SK through the shared
-// resolver and installs an API-key-equivalent workspace session. The real
-// Orion user stays on the context for attribution; the synthetic full-access
-// scope lets the existing /api/v1 guards grant exactly the routes a workspace
-// full-access API Key can reach.
+// resolver and installs a workspace session for the real Orion user. The user
+// stays on the context for attribution and data authorization (role + KB
+// grants), while a RouteAdmission marker lets the API-key route gate grant the
+// same route reach a workspace full-access API Key has — without carrying the
+// data privileges of a real API key into the handler/service layers.
 func authenticateOrionSKRequest(
 	c *gin.Context,
 	resolver *OrionIdentityResolver,
@@ -283,10 +284,8 @@ func authenticateOrionSKRequest(
 		Role:        identity.Role,
 		SystemAdmin: identity.User.IsSystemAdmin,
 		AuthSource:  types.AuthSourceOrionSK,
-		APIKeyScope: &types.TenantAPIKeyScope{
-			ScopeType:  types.APIKeyScopeTenant,
-			FullAccess: true,
-			Name:       "orion-sk",
+		RouteAdmission: &types.RouteAdmission{
+			WorkspaceFullAccess: true,
 		},
 	})
 	return true

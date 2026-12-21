@@ -139,11 +139,12 @@ func (s *authOrionUserService) ValidateToken(context.Context, string) (*types.Us
 }
 
 type authOrionCapture struct {
-	userID     string
-	tenantID   uint64
-	role       types.TenantRole
-	authSource string
-	scope      *types.TenantAPIKeyScope
+	userID         string
+	tenantID       uint64
+	role           types.TenantRole
+	authSource     string
+	scope          *types.TenantAPIKeyScope
+	routeAdmission *types.RouteAdmission
 }
 
 func newAuthOrionEngine(
@@ -174,6 +175,7 @@ func newAuthOrionEngine(
 		ctx := c.Request.Context()
 		userID, _ := types.UserIDFromContext(ctx)
 		scope, hasScope := types.TenantAPIKeyScopeFromContext(ctx)
+		admission, hasAdmission := types.RouteAdmissionFromContext(ctx)
 		*capture = authOrionCapture{
 			userID:     userID,
 			tenantID:   types.MustTenantIDFromContext(ctx),
@@ -182,6 +184,9 @@ func newAuthOrionEngine(
 		}
 		if hasScope {
 			capture.scope = &scope
+		}
+		if hasAdmission {
+			capture.routeAdmission = &admission
 		}
 		c.Status(http.StatusNoContent)
 	}
@@ -233,13 +238,15 @@ func TestAuthWithOrionSKHasFullAccessAPIKeyReach(t *testing.T) {
 	if capture.authSource != types.AuthSourceOrionSK {
 		t.Fatalf("auth source = %s, want %s", capture.authSource, types.AuthSourceOrionSK)
 	}
-	if capture.scope == nil || !capture.scope.FullAccess ||
-		capture.scope.ScopeType != types.APIKeyScopeTenant || capture.scope.Name != "orion-sk" {
-		t.Fatalf("api key scope = %+v, want workspace full-access orion-sk scope", capture.scope)
+	if capture.scope != nil {
+		t.Fatalf("NS-SK must not carry a data TenantAPIKeyScope, got %+v", capture.scope)
+	}
+	if capture.routeAdmission == nil || !capture.routeAdmission.WorkspaceFullAccess {
+		t.Fatalf("route admission = %+v, want workspace full-access route admission", capture.routeAdmission)
 	}
 
-	// The synthetic full-access scope must short-circuit role guards just like
-	// a workspace full-access API key.
+	// The route-admission marker must short-circuit role guards just like a
+	// workspace full-access API key.
 	w = authOrionRequest(t, engine, "/api/v1/admin-only", map[string]string{"NS-SK": "sk-api"})
 	if w.Code != http.StatusNoContent {
 		t.Fatalf("admin route status = %d, want 204 (body %s)", w.Code, w.Body.String())

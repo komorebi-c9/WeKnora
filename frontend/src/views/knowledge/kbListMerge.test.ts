@@ -4,6 +4,7 @@ import test from 'node:test'
 import {
   mergeAllScopeKnowledgeBases,
   isSharedKbEditable,
+  resolveKbListSection,
   type OwnedKnowledgeBase,
   type SharedKnowledgeBaseLike,
   type MergedKnowledgeBase,
@@ -182,4 +183,54 @@ test('orders an owner-granted KB with the editable shared group', () => {
     ME,
   )
   assert.deepEqual(keys(result), ['mine', 'owner-granted', 'viewer-only'])
+})
+
+test('resolveKbListSection: pinned takes precedence over every origin', () => {
+  assert.equal(resolveKbListSection({
+    isPinned: true, isOwn: true, isCreatedByMe: true,
+  }), 'pinned')
+  assert.equal(resolveKbListSection({
+    isPinned: true, isOwn: false, isCreatedByMe: false, permission: 'viewer',
+  }), 'pinned')
+})
+
+test('resolveKbListSection: own KB created by me is mine', () => {
+  assert.equal(resolveKbListSection({
+    isOwn: true, isCreatedByMe: true, myPermission: 'owner',
+  }), 'mine')
+})
+
+test('resolveKbListSection: default public visibility (viewer) is sharedReadonly', () => {
+  assert.equal(resolveKbListSection({
+    isOwn: true, isCreatedByMe: false, myPermission: 'viewer', isAdmin: false,
+  }), 'sharedReadonly')
+})
+
+test('resolveKbListSection: per-user grant viewer/editor/admin/owner maps by effective permission', () => {
+  assert.equal(resolveKbListSection({
+    isOwn: true, isCreatedByMe: false, myPermission: 'viewer', isAdmin: false,
+  }), 'sharedReadonly')
+  for (const perm of ['editor', 'admin', 'owner']) {
+    assert.equal(resolveKbListSection({
+      isOwn: true, isCreatedByMe: false, myPermission: perm, isAdmin: false,
+    }), 'sharedEditable', perm)
+  }
+})
+
+test('resolveKbListSection: own-tenant rows without my_permission fall back to admin role', () => {
+  assert.equal(resolveKbListSection({
+    isOwn: true, isCreatedByMe: false, isAdmin: false,
+  }), 'sharedReadonly')
+  assert.equal(resolveKbListSection({
+    isOwn: true, isCreatedByMe: false, isAdmin: true,
+  }), 'sharedEditable')
+})
+
+test('resolveKbListSection: cross-space shares use share permission', () => {
+  assert.equal(resolveKbListSection({
+    isOwn: false, isCreatedByMe: false, permission: 'viewer',
+  }), 'sharedReadonly')
+  assert.equal(resolveKbListSection({
+    isOwn: false, isCreatedByMe: false, permission: 'editor',
+  }), 'sharedEditable')
 })

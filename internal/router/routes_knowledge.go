@@ -312,13 +312,15 @@ func RegisterImageAttrRoutes(r *gin.RouterGroup, handler *handler.KnowledgeBaseH
 }
 
 // RegisterKnowledgeBaseActivityRoutes exposes the read-only per-KB activity
-// feed. It intentionally stays JWT-only: audit history is a sensitive owner
-// surface and no existing workspace API-key capability grants audit access.
+// feed. The route is reachable by JWT sessions and workspace full-access
+// credentials (full-access API keys and Orion NS-SK route admission), while
+// scoped API keys stay denied. The OwnedKBOrAdmin guard and the handler keep
+// the creator/admin + owner-workspace restriction.
 func RegisterKnowledgeBaseActivityRoutes(r *gin.RouterGroup, auditHandler *handler.AuditLogHandler, g *rbacGuards) {
 	if auditHandler == nil {
 		return
 	}
-	r.GET("/knowledge-bases/:id/activity",
+	g.apiKeyRoute(r, http.MethodGet, "/knowledge-bases/:id/activity", apiKeyFullAccess(),
 		g.OwnedKBOrAdmin(), g.KBAccessRead("id"), auditHandler.ListKnowledgeBaseActivity)
 }
 

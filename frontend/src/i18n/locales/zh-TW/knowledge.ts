@@ -1034,6 +1034,7 @@ export default {
     subtitle: '管理和組織您的知識庫，支援文件型和問答型知識庫',
     sharedToOrgs: '已共享給 {count} 個空間',
     sharedToMembers: '已分享給 {count} 位成員',
+    publicToAll: '完全公開',
     uninitializedBanner: '部分知識庫尚未初始化，需要先在設定中設定模型資訊才能新增知識文件',
     features: {
       knowledgeGraph: '知識圖譜',
@@ -1065,11 +1066,11 @@ export default {
     sections: {
       pinned: '置頂',
       mine: '我建立的',
-      tenantOthers: '共享空間其他成員',
-      tenantReadonly: '本空間 · 僅查看',
+      tenantOthers: '共享 · 可編輯',
+      tenantReadonly: '共享 · 僅查看',
       sharedByMe: '我共享的',
-      sharedEditable: '共享給我 · 可編輯',
-      sharedReadonly: '共享給我 · 僅查看'
+      sharedEditable: '共享 · 可編輯',
+      sharedReadonly: '共享 · 僅查看'
     },
     pin: {
       pin: '置頂',

@@ -40,12 +40,15 @@ func (s *stubListKBGrantService) CountByKnowledgeBaseIDs(
 }
 
 func listKBGrantRouter(t *testing.T, caller types.Caller, grants interfaces.KBUserGrantService) *gin.Engine {
+	return listKBGrantRouterWithCtx(t, types.WithCaller(context.Background(), caller), grants)
+}
+
+func listKBGrantRouterWithCtx(t *testing.T, ctx context.Context, grants interfaces.KBUserGrantService) *gin.Engine {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	r.Use(middleware.ErrorHandler())
 	r.Use(func(c *gin.Context) {
-		ctx := types.WithCaller(c.Request.Context(), caller)
 		c.Request = c.Request.WithContext(ctx)
 		c.Next()
 	})
@@ -143,6 +146,46 @@ func TestListKBPublicPolicyShowsGrantlessKB(t *testing.T) {
 	}
 	if rows["granted"]["visibility"] != "shared" || rows["granted"]["my_permission"] != string(types.KBUserRoleEditor) {
 		t.Errorf("explicit grant projection wrong: %v", rows["granted"])
+	}
+}
+
+// A route-admitted principal (NS-SK) carries no data API-key scope, so a
+// non-admin member must still be filtered by user grants. This pins the
+// regression where NS-SK's synthetic full-access scope bypassed the filter.
+func TestListKBOrionSKRouteAdmissionStillFiltersByGrants(t *testing.T) {
+	grants := &stubListKBGrantService{
+		visible: map[string]types.KBUserRole{"granted": types.KBUserRoleEditor},
+		counts:  map[string]int64{"mine": 1},
+	}
+	ctx := types.WithRouteAdmission(
+		types.WithCaller(context.Background(), types.Caller{
+			TenantID: 7, UserID: "me", Role: types.TenantRoleContributor,
+		}),
+		types.RouteAdmission{WorkspaceFullAccess: true},
+	)
+	rows := listKBGrantRows(t, listKBGrantRouterWithCtx(t, ctx, grants))
+
+	if _, ok := rows["hidden"]; ok {
+		t.Fatalf("NS-SK route admission must not grant KB visibility: %v", rows)
+	}
+	if len(rows) != 2 {
+		t.Fatalf("expected mine + granted, got %v", rows)
+	}
+}
+
+// A genuine full-access API key keeps its privileged, grant-independent view.
+func TestListKBFullAccessAPIKeySeesEveryKB(t *testing.T) {
+	grants := &stubListKBGrantService{visible: map[string]types.KBUserRole{}}
+	ctx := types.WithTenantAPIKeyScope(
+		types.WithCaller(context.Background(), types.Caller{
+			TenantID: 7, UserID: "me", Role: types.TenantRoleContributor,
+		}),
+		types.TenantAPIKeyScope{ScopeType: types.APIKeyScopeTenant, FullAccess: true},
+	)
+	rows := listKBGrantRows(t, listKBGrantRouterWithCtx(t, ctx, grants))
+
+	if len(rows) != 3 {
+		t.Fatalf("full-access API key should see all 3 KBs, got %v", rows)
 	}
 }
 

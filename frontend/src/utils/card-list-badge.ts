@@ -30,7 +30,8 @@ export function shouldShowResourceOriginBadge(opts: {
 
   if (section === 'mine' && variant === 'mine') return false
   if (section === 'builtin') return false
-  if (section === 'tenantOthers' && variant === 'creator' && !hasCreator) return false
+  if ((section === 'tenantOthers' || section === 'sharedEditable' || section === 'sharedReadonly')
+    && variant === 'creator' && !hasCreator) return false
 
   return true
 }

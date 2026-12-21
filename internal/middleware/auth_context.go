@@ -32,6 +32,11 @@ type authSession struct {
 	// APIKeyScope marks machine principals; the APIKeyGate authorizes them
 	// per-route from this scope.
 	APIKeyScope *types.TenantAPIKeyScope
+	// RouteAdmission marks a non-API-key principal (currently NS-SK) that the
+	// API-key route gate should evaluate as a workspace full-access key for
+	// route admission only. It is mutually exclusive with APIKeyScope and
+	// carries no data authority.
+	RouteAdmission *types.RouteAdmission
 	// Extra carries surface-specific context values (e.g. the authenticated
 	// embed channel) that must be visible on both surfaces like the rest.
 	Extra map[types.ContextKey]any
@@ -78,6 +83,9 @@ func applyAuthSession(c *gin.Context, s authSession) {
 	set(types.SystemAdminContextKey, s.SystemAdmin)
 	if s.APIKeyScope != nil {
 		ctx = types.WithTenantAPIKeyScope(ctx, *s.APIKeyScope)
+	}
+	if s.RouteAdmission != nil {
+		ctx = types.WithRouteAdmission(ctx, *s.RouteAdmission)
 	}
 	for key, v := range s.Extra {
 		set(key, v)

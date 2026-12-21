@@ -78,6 +78,7 @@ async function setup(t: TestContext, kbsByCall: any[][]) {
       resourceCounts: undefined, getKBPermission: () => 'owner',
     }) },
     '@/api/organization': { listOrganizationSharedKnowledgeBases: async () => ({ success: true, data: [] }) },
+    '@/api/auth': { getAuthConfig: async () => ({ kb_grant_policy: 'public' }) },
     '@/utils/index': { formatStringDate: (d: Date) => d.toISOString().slice(0, 10) },
     '@/utils/resourceListSearch': { matchesResourceQuery: () => true },
     '@/utils/resourceSorting': { sortResourcesWithinGroups: (items: any[]) => items },

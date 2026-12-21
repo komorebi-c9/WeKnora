@@ -1034,6 +1034,7 @@ export default {
     subtitle: 'Управляйте и организуйте свои базы знаний, поддерживаются документные и FAQ-базы знаний',
     sharedToOrgs: 'Shared to {count} space(s)',
     sharedToMembers: 'Shared with {count} member(s)',
+    publicToAll: 'Полностью общедоступно',
     uninitializedBanner: 'Некоторые базы знаний не инициализированы. Сначала настройте модели в разделе настроек, чтобы добавлять документы.',
     features: {
       knowledgeGraph: 'Граф знаний включен',
@@ -1065,11 +1066,11 @@ export default {
     sections: {
       pinned: 'Закреплённые',
       mine: 'Созданные мной',
-      tenantOthers: 'Общее пространство · Другие участники',
-      tenantReadonly: 'Рабочая область · Только просмотр',
+      tenantOthers: 'Общее · Можно редактировать',
+      tenantReadonly: 'Общее · Только просмотр',
       sharedByMe: 'Расшарено мной',
-      sharedEditable: 'Доступно мне · Можно редактировать',
-      sharedReadonly: 'Доступно мне · Только просмотр'
+      sharedEditable: 'Общее · Можно редактировать',
+      sharedReadonly: 'Общее · Только просмотр'
     },
     pin: {
       pin: 'Закрепить',

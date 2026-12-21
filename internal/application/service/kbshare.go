@@ -356,7 +356,42 @@ func (s *kbShareService) ListSharedKnowledgeBases(ctx context.Context, tenantID 
 		result = append(result, info)
 	}
 
+	// 回填当前用户对共享知识库的个人置顶状态，使卡片三点菜单的置顶与自有知识库一致。
+	pinTargets := make([]*types.KnowledgeBase, 0, len(result))
+	for _, info := range result {
+		if info.KnowledgeBase != nil {
+			pinTargets = append(pinTargets, info.KnowledgeBase)
+		}
+	}
+	s.stampUserKBPins(ctx, tenantID, pinTargets)
+
 	return result, nil
+}
+
+// stampUserKBPins stamps the caller's personal pin state onto shared KB rows.
+func (s *kbShareService) stampUserKBPins(ctx context.Context, tenantID uint64, kbs []*types.KnowledgeBase) {
+	if s.kbRepo == nil || tenantID == 0 || len(kbs) == 0 {
+		return
+	}
+	userID, ok := types.UserIDFromContext(ctx)
+	if !ok || userID == "" {
+		return
+	}
+	pins, err := s.kbRepo.ListUserKBPinIDs(ctx, tenantID, userID)
+	if err != nil {
+		logger.Warnf(ctx, "Failed to load user KB pins for shared list: %v", err)
+		return
+	}
+	for _, kb := range kbs {
+		if kb == nil {
+			continue
+		}
+		if pinnedAt, pinned := pins[kb.ID]; pinned {
+			kb.IsPinned = true
+			at := pinnedAt
+			kb.PinnedAt = &at
+		}
+	}
 }
 
 // ListSharedKnowledgeBasesInOrganization returns all knowledge bases shared to
@@ -415,6 +450,15 @@ func (s *kbShareService) ListSharedKnowledgeBasesInOrganization(ctx context.Cont
 		}
 		result = append(result, item)
 	}
+
+	pinTargets := make([]*types.KnowledgeBase, 0, len(result))
+	for _, item := range result {
+		if item.KnowledgeBase != nil {
+			pinTargets = append(pinTargets, item.KnowledgeBase)
+		}
+	}
+	s.stampUserKBPins(ctx, tenantID, pinTargets)
+
 	return result, nil
 }
 

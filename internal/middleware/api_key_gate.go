@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"context"
 	stderrors "errors"
 	"net/http"
 	"strings"
@@ -110,10 +111,20 @@ func (a *APIKeyRouteAuthorizer) RegisteredRoutes() map[string][]string {
 // from the declared policy table.
 func (a *APIKeyRouteAuthorizer) Middleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		scope, ok := types.TenantAPIKeyScopeFromContext(c.Request.Context())
+		ctx := c.Request.Context()
+		scope, ok := types.TenantAPIKeyScopeFromContext(ctx)
 		if !ok {
-			c.Next()
-			return
+			// A route-admitted principal (NS-SK) carries no API-key scope but
+			// is still evaluated against the route policy as a tenant-scoped
+			// full-access key: declared routes are allowed, platform-only and
+			// undeclared routes remain denied. Plain JWT sessions have neither
+			// and pass through to the user-level guards.
+			if admission, admitted := types.RouteAdmissionFromContext(ctx); admitted && admission.WorkspaceFullAccess {
+				scope = types.TenantAPIKeyScope{ScopeType: types.APIKeyScopeTenant, FullAccess: true}
+			} else {
+				c.Next()
+				return
+			}
 		}
 		if err := a.authorize(scope, c.Request.Method, c.FullPath()); err != nil {
 			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
@@ -123,6 +134,19 @@ func (a *APIKeyRouteAuthorizer) Middleware() gin.HandlerFunc {
 		}
 		c.Next()
 	}
+}
+
+// isAPIKeyRoutePrincipal reports whether the request carries an API-key route
+// authority: either a real TenantAPIKeyScope or a RouteAdmission (NS-SK). It is
+// used ONLY by route-level guards to preserve API-key-equivalent route reach;
+// data-level authorization must keep reading TenantAPIKeyScope alone so a
+// RouteAdmission never grants data permissions.
+func isAPIKeyRoutePrincipal(ctx context.Context) bool {
+	if _, ok := types.TenantAPIKeyScopeFromContext(ctx); ok {
+		return true
+	}
+	admission, ok := types.RouteAdmissionFromContext(ctx)
+	return ok && admission.WorkspaceFullAccess
 }
 
 // authorize applies the declared policy to an API-key scope. Absent policy =>
@@ -161,7 +185,7 @@ func (a *APIKeyRouteAuthorizer) authorize(scope types.TenantAPIKeyScope, method,
 // otherwise let any valid key through. JWT sessions pass straight through.
 func DenyAPIKeyPrincipal() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		if _, ok := types.TenantAPIKeyScopeFromContext(c.Request.Context()); ok {
+		if isAPIKeyRoutePrincipal(c.Request.Context()) {
 			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
 				"error": "Forbidden: API keys cannot access this endpoint",
 			})

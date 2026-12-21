@@ -107,7 +107,7 @@
 
 ## 查看活动与用量
 
-知识库设置的「活动」记录配置、文档、分块、共享和 Wiki 变更。该入口面向符合资源管理权限的登录用户，API Key 不可访问。通过 API Key 发起的操作会在操作人下方额外显示 Key 名称。
+知识库设置的「活动」记录配置、文档、分块、共享和 Wiki 变更。该入口面向符合资源管理权限的登录用户；JWT、全权限 API Key 与 NS-SK 可访问，受限 API Key 不可访问。通过 API Key 发起的操作会在操作人下方额外显示 Key 名称。
 
 通过组织共享以只读（Viewer）权限访问的知识库，界面不显示上传、编辑、删除和设置入口。
 
@@ -552,7 +552,7 @@ nil & nil               → true   (同为 env-store)
 | POST | `/knowledge-bases/:id/profile/generate` | GenerateKnowledgeBaseProfile | OwnedKBOrAdmin + KBAccessWrite / `manage_kbs` |
 | GET | `/knowledge-bases/copy/progress/:task_id` | GetKBCloneProgress | Viewer+ / `retrieve` 或 `manage_kbs` |
 | GET | `/knowledge-bases/:id/move-targets` | ListMoveTargets | Viewer+ + KBAccessRead |
-| GET | `/knowledge-bases/:id/activity` | ListKnowledgeBaseActivity | OwnedKBOrAdmin + KBAccessRead（仅 JWT） |
+| GET | `/knowledge-bases/:id/activity` | ListKnowledgeBaseActivity | OwnedKBOrAdmin + KBAccessRead（JWT / 全权限 API Key / NS-SK） |
 
 **创建流程**（`internal/handler/knowledgebase.go`）：Contributor 校验 → 租户存储配额检查 → `EmbeddingModelID` 校验 → `VectorStoreID` 绑定校验 → 创建 → 返回 KB + `vector_store_display`。
 
@@ -596,7 +596,7 @@ Chunk 类型（`internal/types/chunk.go`）：`text`、`parent_text`、`image_oc
 - **批量操作样本标题**：`kbActivityAppendSampleTitles` 为批量操作附带最多 5 个去重标题（第一个作为 `title`，其余进 `titles` 数组），保证活动流可读且有界；
 - **抑制机制**：`withKBActivitySuppressed(ctx)` 可让内部级联操作不产生重复活动记录。
 
-查询端点：`GET /knowledge-bases/:id/activity`（OwnedKBOrAdmin，仅 JWT 用户，API Key 不可访问）。
+查询端点：`GET /knowledge-bases/:id/activity`（OwnedKBOrAdmin + KBAccessRead；JWT、全权限 API Key 与 NS-SK 可访问，带 capability 的受限 API Key 不可访问）。
 
 ## 实现参考
 

@@ -1363,6 +1363,15 @@ func (h *OrganizationHandler) ListSharedKnowledgeBases(c *gin.Context) {
 		return
 	}
 
+	// 回填 creator_name，供前端共享卡片右下角统一展示知识库所有者（创建者）。
+	sharedKBCreatorTargets := make([]*types.KnowledgeBase, 0, len(sharedKBs))
+	for _, info := range sharedKBs {
+		if info.KnowledgeBase != nil {
+			sharedKBCreatorTargets = append(sharedKBCreatorTargets, info.KnowledgeBase)
+		}
+	}
+	enrichKBCreatorNames(ctx, h.userService, sharedKBCreatorTargets)
+
 	// Each row goes through sharedKBRow so the embedded KnowledgeBase
 	// payload runs SharedStoreDisplay() before serialization. This is
 	// the cross-tenant strip path: callers never receive the owning
@@ -1739,6 +1748,15 @@ func (h *OrganizationHandler) ListOrganizationSharedKnowledgeBases(c *gin.Contex
 		c.Error(apperrors.NewInternalServerError("Failed to list shared knowledge bases"))
 		return
 	}
+
+	// 空间视角同样回填 creator_name，让共享卡片能展示知识库所有者。
+	spaceKBCreatorTargets := make([]*types.KnowledgeBase, 0, len(list))
+	for _, item := range list {
+		if item.KnowledgeBase != nil {
+			spaceKBCreatorTargets = append(spaceKBCreatorTargets, item.KnowledgeBase)
+		}
+	}
+	enrichKBCreatorNames(ctx, h.userService, spaceKBCreatorTargets)
 
 	// Project each row through sharedKBRow so cross-tenant strip applies
 	// uniformly across the space view as well. is_mine and the optional

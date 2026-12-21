@@ -725,6 +725,7 @@ export default {
     subtitle: 'Manage and organize your knowledge bases, supporting document-based and FAQ-based knowledge bases',
     sharedToOrgs: 'Shared to {count} space(s)',
     sharedToMembers: 'Shared with {count} member(s)',
+    publicToAll: 'Public to everyone',
     uninitializedBanner: 'Some knowledge bases are not initialized. Configure model information in settings before adding documents.',
     empty: {
       title: 'No knowledge bases yet',
@@ -755,11 +756,11 @@ export default {
     sections: {
       pinned: 'Pinned',
       mine: 'Created by me',
-      tenantOthers: 'Shared Space · Other members',
-      tenantReadonly: 'Workspace · View only',
+      tenantOthers: 'Shared · Can edit',
+      tenantReadonly: 'Shared · View only',
       sharedByMe: 'Shared by me',
-      sharedEditable: 'Shared with me · Can edit',
-      sharedReadonly: 'Shared with me · View only'
+      sharedEditable: 'Shared · Can edit',
+      sharedReadonly: 'Shared · View only'
     },
     messages: {
       deleted: 'Knowledge base deleted',
