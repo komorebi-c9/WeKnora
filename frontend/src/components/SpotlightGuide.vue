@@ -211,16 +211,27 @@ const overlaps = (
 ) => !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom)
 
 const cardStyle = computed(() => {
-  const w = Math.min(CARD_WIDTH, vw.value - EDGE * 2)
+  const maxW = Math.max(0, vw.value - EDGE * 2)
+  const baseW = Math.min(CARD_WIDTH, maxW)
+  // Keep the declared width fixed (avoid a measure/resize feedback loop), but
+  // clamp against the measured width too: if any stylesheet turns the card into
+  // content-box (or widens it), positioning must still account for the real
+  // rendered width or the card overflows the right edge of the viewport.
+  const measuredW = cardSize.value.width > 0 ? cardSize.value.width : baseW
+  const w = Math.min(maxW, Math.max(baseW, measuredW))
   const h = cardSize.value.height
   const h0 = hole.value
 
+  const frame = (left: number, top: number) => ({
+    width: `${baseW}px`,
+    maxWidth: `${baseW}px`,
+    boxSizing: 'border-box' as const,
+    left: `${left}px`,
+    top: `${top}px`,
+  })
+
   if (!h0) {
-    return {
-      width: `${w}px`,
-      left: `${(vw.value - w) / 2}px`,
-      top: `${Math.max(EDGE, vh.value * 0.32 - h / 2)}px`,
-    }
+    return frame((vw.value - w) / 2, Math.max(EDGE, vh.value * 0.32 - h / 2))
   }
 
   const holeBox = { left: h0.x, top: h0.y, right: h0.x + h0.width, bottom: h0.y + h0.height }
@@ -244,13 +255,13 @@ const cardStyle = computed(() => {
     const top = Math.min(Math.max(EDGE, c.top), vh.value - h - EDGE)
     const cardBox = { left, top, right: left + w, bottom: top + h }
     if (!overlaps(cardBox, holeBox)) {
-      return { width: `${w}px`, left: `${left}px`, top: `${top}px` }
+      return frame(left, top)
     }
   }
 
   const left = Math.min(Math.max(EDGE, (vw.value - w) / 2), vw.value - w - EDGE)
   const top = Math.min(Math.max(EDGE, holeBox.bottom + GAP), vh.value - h - EDGE)
-  return { width: `${w}px`, left: `${left}px`, top: `${top}px` }
+  return frame(left, top)
 })
 
 const queryTarget = (selector?: string): HTMLElement | null => {
