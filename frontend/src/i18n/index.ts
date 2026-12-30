@@ -1,9 +1,14 @@
 import { watch } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { isEmbedPage } from '../utils/authRefresh.ts'
+import { readOrionEntryLang } from '../utils/orionEntryHints.ts'
 import { applyBrandToMessages } from './brandMessages.ts'
 import { pluralRules } from './pluralizationRules.ts'
-import { BUILT_IN_DEFAULT, resolveDefaultLocale } from './resolveDefaultLocale.ts'
+import {
+  BUILT_IN_DEFAULT,
+  normalizeSupportedLocale,
+  resolveInitialLocalePreference,
+} from './resolveDefaultLocale.ts'
 
 export const SUPPORTED_MAIN_LOCALES = [
   'zh-CN',
@@ -28,25 +33,7 @@ const LOCALE_LOADERS: Record<SupportedMainLocale, () => Promise<LocaleModule>> =
 }
 
 export function normalizeMainLocale(raw?: string | null): SupportedMainLocale {
-  const trimmed = raw?.trim() ?? ''
-  if ((SUPPORTED_MAIN_LOCALES as readonly string[]).includes(trimmed)) {
-    return trimmed as SupportedMainLocale
-  }
-  const lower = trimmed.toLowerCase()
-  if (
-    lower === 'zh-tw' ||
-    lower === 'zh-hk' ||
-    lower === 'zh-mo' ||
-    lower.startsWith('zh-hant')
-  ) {
-    return 'zh-TW'
-  }
-  if (lower.startsWith('zh')) return 'zh-CN'
-  if (lower.startsWith('en')) return 'en-US'
-  if (lower.startsWith('ru')) return 'ru-RU'
-  if (lower.startsWith('ko')) return 'ko-KR'
-  if (lower.startsWith('ja')) return 'ja-JP'
-  return BUILT_IN_DEFAULT as SupportedMainLocale
+  return normalizeSupportedLocale(raw) ?? (BUILT_IN_DEFAULT as SupportedMainLocale)
 }
 
 function readStoredLocale(): string | null {
@@ -71,12 +58,19 @@ function writeStoredLocale(locale: string): void {
 }
 
 function resolveInitialLocale(): SupportedMainLocale {
+  const urlLocale =
+    typeof window !== 'undefined' ? readOrionEntryLang(window.location.search) : null
   const runtimeDefault =
     typeof window !== 'undefined' ? window.__RUNTIME_CONFIG__?.DEFAULT_LOCALE : undefined
   const viteEnv = (import.meta as { env?: Record<string, string | undefined> }).env
-  const initial =
-    readStoredLocale() || resolveDefaultLocale(runtimeDefault, viteEnv?.VITE_DEFAULT_LOCALE)
-  return normalizeMainLocale(initial)
+  const resolved = resolveInitialLocalePreference({
+    urlLang: urlLocale,
+    storedLocale: readStoredLocale(),
+    runtimeLocale: runtimeDefault,
+    buildTimeLocale: viteEnv?.VITE_DEFAULT_LOCALE,
+  })
+  if (urlLocale) writeStoredLocale(resolved)
+  return resolved as SupportedMainLocale
 }
 
 function isEmbedSurface(): boolean {

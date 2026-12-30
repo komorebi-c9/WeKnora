@@ -22,6 +22,7 @@ import {
   type LocaleName,
 } from './localeKeyAudit.ts'
 import { DOMAIN_BY_NAMESPACE, LOCALE_DOMAINS } from './locales/domains.ts'
+import { resolveInitialLocalePreference } from './resolveDefaultLocale.ts'
 
 const I18N_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -95,6 +96,34 @@ test('embed i18n synchronizes shared utility i18n synchronously and merges full 
   assert.equal(i18n.global.t('embedPublish.copyCode'), '코드 복사')
 
   await setI18nLanguage('zh-CN')
+})
+
+test('initial locale prefers a valid entry lang over stored preference and deployment defaults', () => {
+  assert.equal(
+    resolveInitialLocalePreference({
+      urlLang: 'ja-JP',
+      storedLocale: 'en-US',
+      runtimeLocale: 'ko-KR',
+    }),
+    'ja-JP',
+  )
+  assert.equal(
+    resolveInitialLocalePreference({
+      urlLang: 'fr-FR',
+      storedLocale: 'en-US',
+      runtimeLocale: 'ko-KR',
+    }),
+    'en-US',
+  )
+  assert.equal(
+    resolveInitialLocalePreference({
+      urlLang: null,
+      storedLocale: null,
+      runtimeLocale: 'ru-RU',
+    }),
+    'ru-RU',
+  )
+  assert.equal(resolveInitialLocalePreference({}), 'zh-CN')
 })
 
 test('normalizeMainLocale resolves BCP-47 tags and Traditional Chinese variants', () => {

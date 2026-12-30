@@ -26,6 +26,7 @@ import {
   consumeOrionUrlCredential,
   hasConsumedOrionCredential,
 } from "@/utils/orionAssertion";
+import { stripOrionEntryLangFromLocation } from "@/utils/orionEntryHints";
 
 // 必须在 Vue 组件挂载之前执行，避免 tdesign-icons 运行时请求 tdesign.gtimg.com
 installTDesignIconOfflineGuard();
@@ -64,7 +65,16 @@ function consumeTokenFromUrl() {
   );
 }
 
+function consumeEntryLangHintFromUrl() {
+  if (typeof window === "undefined") return;
+  const stripped = stripOrionEntryLangFromLocation(window.location.href);
+  if (!stripped.changed) return;
+  window.history.replaceState(window.history.state, "", stripped.href);
+}
+
 async function bootstrap() {
+  // 已由 i18n 初始化消费；这里从地址栏移除，避免刷新时旧参数覆盖后续手动切换。
+  consumeEntryLangHintFromUrl();
   // 必须早于下面读取 localStorage 会话的 refreshFromAuthMe
   consumeTokenFromUrl();
   // Orion 跳转凭据（NS-TOKEN / ns-sk 等）落到内存并抹掉地址栏；
